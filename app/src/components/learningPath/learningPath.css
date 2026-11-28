@@ -6171,6 +6171,39 @@
   text-shadow: 0 1px 3px rgb(20 2 16 / 0.85);
 }
 
+/* One painting per track, sized to the island it belongs to, so each stretch of the map has its
+   own ground and no single picture carries every stop. */
+.lp-track-plate {
+  position: absolute;
+  z-index: 2;
+  border-radius: 28px;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  /* A painted tile per track, not a second photograph over the whole page: dimmed and rounded so the
+     ground plate still reads between the tracks and the chips stay legible on top. */
+  opacity: 0.4;
+  /* Soft light keeps each track's own light and colour without replacing the ground plate's
+     structure, so the map still reads as one painting made of different places. */
+  mix-blend-mode: soft-light;
+  filter: brightness(1.18) saturate(1.18) contrast(1.04);
+  box-shadow: inset 0 0 0 1.5px rgb(255 122 214 / 0.22);
+  pointer-events: none;
+}
+
+/* The phone keeps one plate: its band is a single small window, and stacked tiles there were noise. */
+@media (max-width: 767px) {
+  .lp-track-plate {
+    display: none;
+  }
+}
+
+/* The road between the stops is a dashed line: a trail you can follow across the map. */
+.lp-road-line,
+.lp-road-bed,
+.lp-road-glow {
+  stroke-dasharray: 14 12;
+}
+
 .lp-node:hover .lp-marker {
   transform: scale(1.08);
 }
@@ -7142,4 +7175,36 @@
   .lp-plate-base {
     background-image: url('/learning-path/city-near.jpg');
   }
+}
+
+/* Flat plaques: no gloss, no glow, just a thin edge and the lesson's own symbol. */
+.lp-node .lp-marker,
+.lp-node .lp-marker[data-state='completed'],
+.lp-node .lp-marker[data-state='current'],
+.lp-node .lp-marker[data-state='available'],
+.lp-node .lp-marker[data-state='locked'] {
+  background: rgb(38 24 58 / 0.82);
+  box-shadow: none;
+  border: 1.5px solid rgb(255 122 214 / 0.65);
+  color: #ffd9f2;
+}
+
+.lp-node .lp-marker[data-state='completed'] {
+  border-color: rgb(108 247 155 / 0.8);
+  color: #a8f5c6;
+}
+
+.lp-node .lp-marker[data-state='current'] {
+  border-color: rgb(255 209 102 / 0.95);
+  color: #ffe3a3;
+}
+
+.lp-marker-symbol {
+  width: 17px;
+  height: 17px;
+}
+
+.lp-marker[data-state='current'] .lp-marker-symbol {
+  width: 23px;
+  height: 23px;
 }

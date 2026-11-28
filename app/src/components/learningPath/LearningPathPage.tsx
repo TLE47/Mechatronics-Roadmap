@@ -77,6 +77,13 @@ interface LearningPathPageProps {
 
 const STATES: PathState[] = ['completed', 'current', 'available', 'locked'];
 
+/**
+ * One painting per track. The world still has a ground plate behind everything, but each plateau
+ * lays its own image under its own stops, so a track reads as its own place on the map instead of
+ * every chip standing on the same picture.
+ */
+const TRACK_PLATES = ['city-mid.jpg', 'roof-a.jpg', 'roof-b.jpg', 'city-near.jpg'] as const;
+
 const STATE_NOTE: Record<PathState, string> = {
   completed: 'verified',
   current: 'the next one to earn',
@@ -776,6 +783,22 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
         <canvas ref={canvasRef} className="lp-stage3d" aria-hidden="true" />
         <PathBackdrop />
         <span className="lp-plate-base" aria-hidden="true" />
+        {/* One painting per track, laid over the ground plate and under the road, so each stretch of
+            the map has its own ground and no single picture carries every stop. */}
+        {world.islands.map((island) => (
+          <span
+            key={`plate-${island.key}-${island.index}`}
+            className="lp-track-plate"
+            aria-hidden="true"
+            style={{
+              left: `${island.left}px`,
+              top: `${island.top}px`,
+              width: `${island.w}px`,
+              height: `${island.h}px`,
+              backgroundImage: `url('/learning-path/${TRACK_PLATES[island.index % TRACK_PLATES.length]}')`,
+            }}
+          />
+        ))}
         <canvas ref={routeRef} className="lp-stage3d lp-stage-route" aria-hidden="true" />
 
         <svg
