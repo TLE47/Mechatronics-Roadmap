@@ -6615,14 +6615,6 @@
 
 /* ---- Planets for stops ---- */
 
-.lp-marker {
-  border-radius: 50%;
-  transition:
-    transform 0.16s ease,
-    box-shadow 0.16s ease,
-    filter 0.16s ease;
-}
-
 .lp-marker[data-state='locked'] {
   background: radial-gradient(circle at 34% 28%, #7554d6, #2c1268 58%, #12062a 100%);
   opacity: 0.72;
@@ -6658,29 +6650,6 @@
     0 0 0 3px rgb(255 214 120 / 0.65),
     0 0 40px rgb(255 180 60 / 0.85),
     inset -3px -4px 10px rgb(90 40 0 / 0.45);
-}
-
-/* Every stop carries an orbit: a thin ring outside the body, the way a planet is drawn on a map. */
-.lp-node .lp-marker::after {
-  position: absolute;
-  inset: -6px;
-  border: 1px solid rgb(198 172 255 / 0.42);
-  border-radius: 50%;
-  content: '';
-  pointer-events: none;
-}
-
-.lp-node[data-state='current'] .lp-marker::after {
-  inset: -9px;
-  border-color: rgb(255 214 120 / 0.6);
-}
-
-.lp-node[data-state='completed'] .lp-marker::after {
-  border-color: rgb(150 255 200 / 0.45);
-}
-
-.lp-node[data-state='available'] .lp-marker::after {
-  border-color: rgb(150 230 255 / 0.5);
 }
 
 /* The name plate becomes a star chart label: dark glass, violet edge, near-white type. */
@@ -6740,24 +6709,10 @@
   bottom: 9px;
 }
 
-/* ---- Planets are the DOM markers now ----
- * The hidden WebGL spheres are gone. Each stop is a body with a specular highlight and an orbit ring
- * tipped across it, so the marker reads as a planet rather than a pin with a halo. */
-.lp-node .lp-marker::before {
-  position: absolute;
-  inset: 14% 48% 52% 16%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 42% 40%, rgb(255 255 255 / 0.8), transparent 72%);
-  content: '';
-  pointer-events: none;
-}
-
-.lp-node .lp-marker::after {
-  inset: -8px -3px;
-  border-width: 1.4px;
-  border-radius: 50%;
-  transform: rotate(-19deg);
-}
+/* ---- Stops are plaques, not planets ----
+ * The old theme hung a specular highlight and a tipped orbit ring on every marker, which read as a
+ * circle whatever shape the chip had. Both are gone: a stop is a rounded square with its number.
+ */
 
 /* One name plate at a time. A stop that is neither the current one nor the open one keeps its
  * planet and its aria-label, and its plate never draws — two plates on adjacent planets collided in
