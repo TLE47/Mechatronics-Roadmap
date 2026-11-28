@@ -2684,6 +2684,10 @@
   bottom: 30px;
   height: 25%;
   opacity: 0.72;
+  /* The reference's stops are dark discs lit at the rim; ours were pale stone coins, which read as
+   * buttons pressed onto the deck rather than as ground the path runs over. The seal and the glyph
+   * carry the light instead, which is also what gives a 44 px neon structure something to sit on. */
+  filter: brightness(0.66) saturate(1.12);
 }
 
 .lp-art {
@@ -4313,5 +4317,2854 @@
   .lp-node:focus-visible .lp-platform,
   .lp-node:hover .lp-art {
     transform: none;
+  }
+}
+
+/* ============================================================================
+ * The night grade
+ *
+ * Everything above this line dresses a daylight city: cream road, green fields, paper labels. This
+ * is the same city after dark, and it is a pass rather than a rewrite — one palette block, then the
+ * surfaces whose colours were hard-coded, in the order they stack. Nothing here changes geometry,
+ * a test id, an aria-label or a single node: the curriculum still draws the same buttons in the same
+ * places, and every landmark is still the same inline SVG.
+ *
+ * Three things do the work:
+ *
+ * - **The plates.** `PathBackdrop` paints a skyline, a campus and a cloud sea behind the world. The
+ *   page pins them to the viewport (`--lp-pin`) and drifts them by progress (`--lp-progress`), so the
+ *   road travels over a city that stays put. They are the only raster on the page.
+ * - **The decks.** A district band used to be a full-width stripe of colour; it is now an island
+ *   shelf with a neon rim, which is what the chain layout is shaped for.
+ * - **The light.** The road, the platform rims and the labels emit instead of reflecting: a cyan
+ *   core, a violet halo, and gold kept for the one platform that is current.
+ *
+ * The day sheet still owns the light/dark of the shell; this page is a destination with its own
+ * weather, the way the Home landing is.
+ * ========================================================================= */
+
+.lp-root {
+  --lp-ink: #e8f1ff;
+  --lp-ink-2: #c3d5ee;
+  --lp-muted: #8fa6c8;
+  --lp-cream: #101733;
+  --lp-paper: #0b1026;
+  --lp-sky: #0a0e20;
+  --lp-grass: #16203c;
+  --lp-grass-deep: #0d1428;
+  --lp-road: #151d3a;
+  --lp-road-edge: #05070f;
+  --lp-teal: #5ee7ff;
+  --lp-teal-deep: #2b8fa8;
+  --lp-coral: #ff7a9c;
+  --lp-gold: #ffd166;
+  --lp-leaf: #3d7f6a;
+  color: var(--lp-ink);
+  background:
+    radial-gradient(70% 40% at 50% 0%, rgb(120 60 200 / 0.32), transparent 72%),
+    radial-gradient(46% 26% at 86% 6%, rgb(255 92 200 / 0.16), transparent 70%),
+    linear-gradient(180deg, #070a18 0%, #0a0e20 44%, #05070f 100%);
+}
+
+/* ---- The painted city behind the road ---- */
+
+.lp-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lp-plate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: cover;
+  transform-origin: center center;
+  transform: translate3d(0, calc(var(--lp-pin, 0px) + var(--lp-progress, 0) * -1.5%), 0)
+    scale(1.14);
+  will-change: transform;
+}
+
+.lp-plate-mid {
+  transform: translate3d(0, calc(var(--lp-pin, 0px) + var(--lp-progress, 0) * -3.5%), 0)
+    scale(1.14);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0 20%, #000 52%);
+  mask-image: linear-gradient(180deg, transparent 0 20%, #000 52%);
+}
+
+.lp-plate-near {
+  transform: translate3d(0, calc(var(--lp-pin, 0px) + var(--lp-progress, 0) * -6%), 0)
+    scale(1.14);
+  opacity: 0.9;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0 54%, #000 90%);
+  mask-image: linear-gradient(180deg, transparent 0 54%, #000 90%);
+}
+
+.lp-backdrop-glow {
+  position: absolute;
+  top: -8%;
+  left: 50%;
+  width: min(1200px, 130%);
+  height: 62vh;
+  background:
+    radial-gradient(closest-side, rgb(94 231 255 / 0.22), transparent 74%),
+    radial-gradient(closest-side at 68% 42%, rgb(255 92 200 / 0.18), transparent 72%);
+  mix-blend-mode: screen;
+  opacity: 0.5;
+  transform: translate3d(-50%, calc(var(--lp-pin, 0px) * 1), 0);
+  will-change: transform;
+}
+
+.lp-backdrop-stars {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 18%, rgb(255 255 255 / 0.9), transparent 60%),
+    radial-gradient(1.4px 1.4px at 28% 8%, rgb(190 230 255 / 0.8), transparent 60%),
+    radial-gradient(1.8px 1.8px at 46% 22%, rgb(255 255 255 / 0.7), transparent 60%),
+    radial-gradient(1.3px 1.3px at 63% 12%, rgb(255 214 255 / 0.75), transparent 60%),
+    radial-gradient(1.5px 1.5px at 78% 26%, rgb(255 255 255 / 0.65), transparent 60%),
+    radial-gradient(1.2px 1.2px at 89% 9%, rgb(190 230 255 / 0.7), transparent 60%),
+    radial-gradient(1.4px 1.4px at 36% 32%, rgb(255 255 255 / 0.5), transparent 60%),
+    radial-gradient(1.2px 1.2px at 70% 36%, rgb(255 255 255 / 0.45), transparent 60%);
+  background-repeat: repeat;
+  background-size: 520px 420px;
+  opacity: 0.55;
+  transform: translate3d(0, calc(var(--lp-pin, 0px) + var(--lp-progress, 0) * -0.8%), 0)
+    scale(1.14);
+  -webkit-mask-image: linear-gradient(180deg, #000 0 34%, transparent 66%);
+  mask-image: linear-gradient(180deg, #000 0 34%, transparent 66%);
+  will-change: transform;
+}
+
+.lp-backdrop-fade {
+  position: absolute;
+  inset: 0;
+  background:
+    /* A thin veil only: the reference's city is bright, so this separates the plates from the islands
+     * by depth, not by dimming them into a silhouette. */
+    linear-gradient(
+      180deg,
+      rgb(20 14 52 / 0.16) 0%,
+      rgb(16 12 44 / 0.12) 44%,
+      rgb(10 8 30 / 0.22) 100%
+    ),
+    linear-gradient(180deg, rgb(5 7 15 / 0.55) 0%, transparent 18%),
+    linear-gradient(180deg, transparent 62%, rgb(5 7 15 / 0.86) 100%),
+    radial-gradient(120% 70% at 50% 40%, transparent 40%, rgb(5 7 15 / 0.5) 100%);
+}
+
+/* The horizon band.
+ *
+ * The reference's most identifiable colour event is a magenta → rose → amber sunset running across
+ * the middle of the sky; it is what says "dusk" rather than "night". The plates are a blue night
+ * city and carry no such band, so it is painted over them in screen. Without it the whole frame
+ * measures 76% of its coloured pixels in the single 210–240° bin — one blue, not a palette. */
+.lp-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 20% at 46% 43%, rgb(255 96 190 / 0.42), transparent 72%),
+    linear-gradient(
+      180deg,
+      transparent 26%,
+      rgb(255 108 186 / 0.26) 38%,
+      rgb(255 150 130 / 0.2) 46%,
+      transparent 56%
+    ),
+    radial-gradient(72% 32% at 50% 8%, rgb(124 72 255 / 0.3), transparent 70%);
+  mix-blend-mode: screen;
+}
+
+/* The world's own daylight layers give way to the plates. */
+
+.lp-world {
+  background: linear-gradient(180deg, #0d0824 0%, #1a0f3d 38%, #07051a 100%);
+  box-shadow:
+    0 30px 80px -40px #000,
+    0 0 0 1px rgb(94 231 255 / 0.14) inset,
+    0 0 60px -30px rgb(94 231 255 / 0.5);
+}
+
+.lp-world::before {
+  background:
+    radial-gradient(80% 22% at 50% 0%, rgb(94 231 255 / 0.08), transparent 78%),
+    linear-gradient(180deg, transparent 0 78%, rgb(0 0 0 / 0.4) 100%);
+}
+
+.lp-sky,
+.lp-world-ground {
+  display: none;
+}
+
+/* ---- District islands ---- */
+
+.lp-band {
+  border-top: 0;
+}
+
+.lp-band::before {
+  inset: 7px 2.2%;
+  border: 1px solid rgb(94 231 255 / 0.16);
+  border-radius: 46px;
+  background:
+    linear-gradient(180deg, rgb(22 31 58 / 0.82), rgb(8 12 26 / 0.9)),
+    var(--band, #16203c);
+  box-shadow:
+    0 26px 60px -44px #000,
+    0 0 40px -22px var(--band-glow, rgb(94 231 255 / 0.7)),
+    inset 0 1px 0 rgb(255 255 255 / 0.05);
+  opacity: 1;
+}
+
+.lp-band[data-active='true']::before {
+  border-color: rgb(94 231 255 / 0.34);
+  box-shadow:
+    0 26px 60px -40px #000,
+    0 0 54px -18px var(--band-glow, rgb(94 231 255 / 0.7)),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+  opacity: 1;
+}
+
+.lp-band[data-region='programming'] {
+  --band: #2a2410;
+  --band-glow: rgb(255 207 92 / 0.7);
+}
+.lp-band[data-region='electronics'] {
+  --band: #0c2430;
+  --band-glow: rgb(89 224 255 / 0.7);
+}
+.lp-band[data-region='robotics'] {
+  --band: #2a1322;
+  --band-glow: rgb(255 122 156 / 0.7);
+}
+.lp-band[data-region='cad'] {
+  --band: #1d1533;
+  --band-glow: rgb(185 139 255 / 0.7);
+}
+.lp-band[data-region='mathematics'] {
+  --band: #0e2419;
+  --band-glow: rgb(142 240 168 / 0.7);
+}
+
+.lp-band-label {
+  left: calc(2.2% + 14px);
+  border: 1px solid rgb(94 231 255 / 0.24);
+  background: linear-gradient(180deg, rgb(18 26 52 / 0.96), rgb(9 13 30 / 0.96));
+  color: #cfe6ff;
+  box-shadow:
+    0 3px 0 rgb(0 0 0 / 0.5),
+    0 0 18px -8px rgb(94 231 255 / 0.7);
+}
+
+.lp-band-count {
+  color: #8fa6c8;
+}
+
+/* ---- The road, lit ---- */
+
+.lp-road-glow {
+  fill: none;
+  stroke: #8b5cf6;
+  stroke-linecap: round;
+  stroke-width: 46;
+  opacity: 0.14;
+}
+
+.lp-road-curb {
+  stroke: #05070f;
+  stroke-width: 34;
+  opacity: 0.9;
+}
+
+.lp-road-bed {
+  stroke: #151d3a;
+  stroke-width: 27;
+}
+
+.lp-road-line {
+  stroke: #5ee7ff;
+  stroke-width: 3;
+  opacity: 0.95;
+  filter: drop-shadow(0 0 4px #2fd4ff) drop-shadow(0 0 12px rgb(47 212 255 / 0.65));
+  animation: lp-road-breathe 4.6s ease-in-out infinite;
+}
+
+@keyframes lp-road-breathe {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ---- Platforms, marks and labels ---- */
+
+.lp-platform::before {
+  background: radial-gradient(ellipse at 50% 28%, #1c2749 0 42%, #141c38 43% 68%, #0b1128 69%);
+  box-shadow:
+    0 13px 0 #090d1e,
+    0 22px 26px -14px #000,
+    0 0 0 1px rgb(94 231 255 / 0.18),
+    0 0 34px -12px rgb(94 231 255 / 0.55),
+    inset 0 2px 0 rgb(150 210 255 / 0.18);
+}
+
+.lp-platform-shadow {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.lp-plaza {
+  background: radial-gradient(ellipse at 50% 40%, rgb(94 231 255 / 0.16), transparent 70%);
+}
+
+.lp-art {
+  filter: drop-shadow(0 8px 9px rgb(0 0 0 / 0.6)) drop-shadow(0 0 12px rgb(94 231 255 / 0.22));
+}
+
+.lp-node:focus-visible .lp-platform::before {
+  box-shadow:
+    0 0 0 5px #5ee7ff,
+    0 0 0 11px rgb(94 231 255 / 0.22),
+    0 13px 0 #090d1e,
+    0 0 40px -8px rgb(94 231 255 / 0.8);
+}
+
+.lp-node[data-state='current'] .lp-platform::before {
+  box-shadow:
+    0 0 0 5px #ffd166,
+    0 0 0 11px rgb(255 209 102 / 0.24),
+    0 13px 0 #090d1e,
+    0 0 46px -8px rgb(255 209 102 / 0.7);
+}
+
+.lp-node[data-state='completed'] .lp-platform::before {
+  box-shadow:
+    0 0 0 3px rgb(94 231 255 / 0.5),
+    0 13px 0 #090d1e,
+    0 0 34px -12px rgb(94 231 255 / 0.6),
+    inset 0 2px 0 rgb(150 210 255 / 0.2);
+}
+
+.lp-node[data-state='available'] .lp-platform::before {
+  box-shadow:
+    0 0 0 2px rgb(185 139 255 / 0.5),
+    0 13px 0 #090d1e,
+    0 0 30px -12px rgb(185 139 255 / 0.6);
+}
+
+.lp-node[data-state='locked'] .lp-platform::before {
+  background: radial-gradient(ellipse at 50% 28%, #1a2138 0 42%, #141a2e 43% 68%, #0d1122 69%);
+  box-shadow:
+    0 13px 0 #080b18,
+    0 22px 26px -14px #000,
+    inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.lp-node[data-state='locked'] .lp-art {
+  filter: grayscale(0.5) saturate(0.4) brightness(0.7) drop-shadow(0 7px 6px rgb(0 0 0 / 0.5));
+  opacity: 0.5;
+}
+
+.lp-node[data-selected='true'] .lp-platform::before {
+  box-shadow:
+    0 0 0 5px #ff7a9c,
+    0 0 0 11px rgb(255 122 156 / 0.22),
+    0 13px 0 #090d1e,
+    0 0 40px -8px rgb(255 122 156 / 0.7);
+}
+
+.lp-label {
+  border: 1px solid rgb(94 231 255 / 0.22);
+  background: linear-gradient(180deg, rgb(17 24 48 / 0.97), rgb(9 13 30 / 0.97));
+  color: #e8f1ff;
+  box-shadow:
+    0 3px 0 rgb(0 0 0 / 0.55),
+    0 0 20px -8px rgb(94 231 255 / 0.55);
+}
+
+.lp-node[data-state='current'] .lp-label {
+  border-color: rgb(255 209 102 / 0.6);
+  background: linear-gradient(180deg, rgb(40 32 12 / 0.97), rgb(18 14 6 / 0.97));
+  color: #ffe9b0;
+  box-shadow:
+    0 3px 0 rgb(0 0 0 / 0.55),
+    0 0 22px -8px rgb(255 209 102 / 0.65);
+}
+
+.lp-node[data-state='locked'] .lp-label {
+  border-color: rgb(120 140 175 / 0.22);
+  background: linear-gradient(180deg, rgb(14 19 38 / 0.95), rgb(8 11 24 / 0.95));
+  color: #8fa6c8;
+}
+
+.lp-number {
+  background: #ffd166;
+  color: #3d2c05;
+}
+
+.lp-node[data-state='completed'] .lp-number {
+  background: #8ef0a8;
+  color: #0b2413;
+}
+
+.lp-mark {
+  border-color: #0b1026;
+  background: #0f1730;
+  box-shadow: 0 0 14px -4px rgb(94 231 255 / 0.7);
+}
+
+.lp-mark-check {
+  color: #8ef0a8;
+  background: #0d1f18;
+}
+
+.lp-mark-lock {
+  color: #8fa6c8;
+  background: #121a30;
+}
+
+.lp-spark {
+  filter: drop-shadow(0 0 6px rgb(255 212 92 / 0.9));
+}
+
+.lp-now {
+  color: #ffd166;
+}
+
+/* ---- The signage above the city ---- */
+
+.lp-header {
+  background:
+    radial-gradient(circle at 86% 12%, rgb(255 209 102 / 0.18) 0 12%, transparent 13%),
+    linear-gradient(135deg, #141b38 0%, #101733 56%, #0a0e20 100%);
+  box-shadow:
+    0 20px 60px -30px #000,
+    0 0 0 1px rgb(94 231 255 / 0.16) inset,
+    0 0 70px -40px rgb(168 107 255 / 0.9);
+}
+
+.lp-header::after {
+  background:
+    radial-gradient(ellipse at 40% 40%, rgb(168 107 255 / 0.34) 0 45%, transparent 46%),
+    radial-gradient(ellipse at 74% 58%, rgb(94 231 255 / 0.24) 0 40%, transparent 41%);
+  opacity: 0.55;
+}
+
+.lp-kicker {
+  color: #7ef0ff;
+}
+
+.lp-title {
+  color: #f2f7ff;
+}
+
+.lp-sub {
+  color: #a8bcd8;
+}
+
+.lp-facts,
+.lp-facts strong {
+  color: #c3d5ee;
+}
+
+.lp-badge {
+  border-color: rgb(94 231 255 / 0.2);
+  background: rgb(14 20 40 / 0.72);
+  color: #b6c9e2;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.4);
+}
+
+.lp-badge strong {
+  color: #e8f1ff;
+}
+
+.lp-badge-muted {
+  color: #8fa6c8;
+}
+
+.lp-aside {
+  background: linear-gradient(150deg, #2a1d4d, #131a36);
+  box-shadow:
+    0 14px 30px -18px #000,
+    0 0 0 1px rgb(168 107 255 / 0.24) inset,
+    0 0 40px -26px rgb(168 107 255 / 0.9);
+}
+
+.lp-aside-label {
+  color: #b9a8e8;
+}
+
+.lp-aside-note {
+  color: #b6c9e2;
+}
+
+.lp-legend {
+  border-bottom-color: rgb(94 231 255 / 0.14);
+}
+
+.lp-legend-title,
+.lp-map-eyebrow {
+  color: #ff8fd0;
+}
+
+.lp-legend-item {
+  color: #a8bcd8;
+}
+
+.lp-legend-dot {
+  border-color: #0b1026;
+  box-shadow: 0 0 0 1px rgb(94 231 255 / 0.24);
+}
+
+.lp-legend-item[data-state='locked'] .lp-legend-dot {
+  background: #33415c;
+}
+
+.lp-districts {
+  background: rgb(12 17 34 / 0.62);
+  box-shadow: 0 0 0 1px rgb(94 231 255 / 0.1) inset;
+}
+
+.lp-map-title {
+  color: #e8f1ff;
+}
+
+.lp-map-count,
+.lp-map-jump-label {
+  color: #8fa6c8;
+}
+
+.lp-map-step,
+.lp-map-jump select,
+.lp-map-toggle {
+  border-color: rgb(94 231 255 / 0.2);
+  background: rgb(16 23 46 / 0.9);
+  color: #cfe6ff;
+}
+
+.lp-map-step:hover:not(:disabled),
+.lp-map-toggle:hover {
+  border-color: rgb(94 231 255 / 0.42);
+  background: rgb(24 34 66 / 0.95);
+}
+
+.lp-map-step:focus-visible,
+.lp-map-jump select:focus-visible,
+.lp-map-toggle:focus-visible {
+  outline-color: #5ee7ff;
+}
+
+.lp-district-chip {
+  border-color: rgb(94 231 255 / 0.18);
+  background: rgb(14 20 40 / 0.86);
+  color: #cfe6ff;
+}
+
+.lp-district-chip:hover {
+  border-color: rgb(94 231 255 / 0.36);
+}
+
+.lp-district-chip[data-active='true'] {
+  border-color: rgb(94 231 255 / 0.5);
+  box-shadow: 0 0 0 2px rgb(94 231 255 / 0.16);
+}
+
+.lp-district-name {
+  background: rgb(94 231 255 / 0.16);
+  color: #bff4ff;
+}
+
+.lp-district-full,
+.lp-district-count {
+  color: #8fa6c8;
+}
+
+.lp-district-meter {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.lp-foot {
+  color: #8fa6c8;
+}
+
+.lp-foot .lp-runner-link {
+  border: 1px solid rgb(94 231 255 / 0.24);
+  background: rgb(14 20 40 / 0.9);
+  color: #cfe6ff;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.45);
+}
+
+.lp-foot .lp-runner-link:hover {
+  background: rgb(22 32 60 / 0.95);
+}
+
+/* ---- The preview card ---- */
+
+.lp-preview {
+  border-color: rgb(94 231 255 / 0.24);
+  background: linear-gradient(180deg, #131a36, #0a0e20);
+  color: #e8f1ff;
+  box-shadow:
+    0 26px 60px -24px #000,
+    0 0 0 4px rgb(9 13 30 / 0.7),
+    0 0 50px -20px rgb(94 231 255 / 0.5);
+}
+
+.lp-preview-kicker {
+  color: #ff8fd0;
+}
+
+.lp-preview-title {
+  color: #f2f7ff;
+}
+
+.lp-preview-state {
+  color: #a8bcd8;
+}
+
+.lp-preview-state[data-state='completed'] {
+  color: #8ef0a8;
+}
+
+.lp-preview-state[data-state='current'] {
+  color: #ffd166;
+}
+
+.lp-preview-state[data-state='available'] {
+  color: #b98bff;
+}
+
+.lp-preview-tier {
+  border-color: rgb(94 231 255 / 0.24);
+  color: #a8bcd8;
+}
+
+.lp-preview-goal {
+  color: #c3d5ee;
+}
+
+.lp-preview-meta {
+  color: #8fa6c8;
+}
+
+.lp-preview-prereq {
+  border-left-color: #ffd166;
+  background: rgb(56 42 12 / 0.6);
+  color: #ffe9b0;
+}
+
+.lp-preview-close {
+  color: #a8bcd8;
+}
+
+.lp-preview-close:hover {
+  border-color: rgb(94 231 255 / 0.3);
+  color: #e8f1ff;
+}
+
+.lp-action {
+  background: linear-gradient(180deg, #5ee7ff, #2bb8d8);
+  color: #06202a;
+}
+
+.lp-action:hover:not(:disabled) {
+  background: linear-gradient(180deg, #8bf0ff, #3ecbe8);
+}
+
+.lp-action:disabled {
+  border-color: rgb(120 140 175 / 0.24);
+  background: rgb(20 27 50 / 0.9);
+  color: #7c90b0;
+}
+
+/* ---- Cheaper on a phone, still pinned ---- */
+
+@media (max-width: 767px) {
+  /* The near plate used to be hidden on a phone, so the viewport showed a slice of the far artwork
+   * that had nothing to do with the frame. It now covers the viewport itself: full height, cover
+   * sizing, no zoom, and no top dissolve, so the city reaches every edge of a 390x844 screen. */
+  .lp-plate-near {
+    display: block;
+    opacity: 1;
+    height: 100vh;
+    background-size: cover;
+    background-position: center center;
+    transform: translate3d(0, var(--lp-pin, 0px), 0) scale(1);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .lp-plate,
+  .lp-plate-mid {
+    display: none;
+  }
+
+  .lp-band::before {
+    inset: 5px 3.4%;
+    border-radius: 30px;
+  }
+
+  .lp-band-label {
+    left: calc(3.4% + 10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-road-line {
+    animation: none;
+  }
+
+  /* Pinning is not motion: the backdrop still holds still behind the road, it just stops drifting. */
+  .lp-plate,
+  .lp-plate-mid,
+  .lp-plate-near,
+  .lp-backdrop-stars {
+    transform: translate3d(0, var(--lp-pin, 0px), 0) scale(1.14);
+  }
+
+  .lp-backdrop-glow {
+    transform: translate3d(-50%, var(--lp-pin, 0px), 0);
+  }
+}
+
+/* ============================================================================
+ * The archipelago
+ *
+ * The world stops being a column of full-width stripes and becomes a chain of islands: one slab per
+ * district, sized by the lessons it carries, leaning left and right down the page and joined by the
+ * neon road. This is the 2.5D read of the reference — a painted city seen from above and in front at
+ * once, where the ground is a set of floating shelves rather than a page.
+ *
+ * The stacking is deliberate and does not use a z-index on the island itself: the island must not
+ * create a stacking context, or its platforms (z 3) would be trapped under the road (z 2) that runs
+ * between islands. So the slab and its top face sit at 0, the road at 2, the plaque at 2 after the
+ * road in DOM order, and the platforms at 3 — the road passes over the rock and under the stops.
+ * ========================================================================= */
+
+.lp-island {
+  position: absolute;
+  pointer-events: none;
+}
+
+.lp-island .lp-node {
+  pointer-events: auto;
+}
+
+.lp-island-slab {
+  position: absolute;
+  inset: 26px 0 -30px;
+  z-index: 0;
+  border-radius: 46% 54% 49% 51% / 20% 24% 17% 21%;
+  background:
+    radial-gradient(120% 70% at 50% 4%, rgb(38 52 92 / 0.95), rgb(12 18 38 / 0.97) 68%),
+    #0b1128;
+  box-shadow:
+    0 0 0 1px rgb(94 231 255 / 0.14),
+    0 0 64px -28px var(--island-glow, rgb(94 231 255 / 0.6)),
+    inset 0 2px 0 rgb(255 255 255 / 0.05);
+  filter: drop-shadow(0 34px 34px rgb(0 0 0 / 0.5));
+}
+
+/* The rock's front face: a darker lip under the deck, so the slab reads as thick rather than flat. */
+.lp-island-slab::after {
+  position: absolute;
+  right: 8%;
+  bottom: -18px;
+  left: 8%;
+  height: 46px;
+  border-radius: 0 0 46% 46% / 0 0 100% 100%;
+  background: linear-gradient(180deg, rgb(9 13 30 / 0.9), transparent);
+  content: '';
+}
+
+.lp-island-top {
+  position: absolute;
+  inset: 8px 14px 34px;
+  z-index: 0;
+  border-radius: 50% 50% 47% 47% / 24% 24% 19% 19%;
+  background:
+    radial-gradient(88% 66% at 50% 6%, rgb(94 231 255 / 0.14), transparent 62%),
+    radial-gradient(120% 92% at 50% 0%, var(--island-tint, #16233f) 0%, #131d38 58%, #0d1428 100%);
+  box-shadow:
+    inset 0 0 0 1px rgb(94 231 255 / 0.2),
+    inset 0 0 70px rgb(94 231 255 / 0.07),
+    0 0 30px -10px var(--island-glow, rgb(94 231 255 / 0.55));
+}
+
+/* A cloud caught under every slab: what makes an island float instead of sit. */
+.lp-island::after {
+  position: absolute;
+  right: 4%;
+  bottom: -58px;
+  left: 4%;
+  z-index: 0;
+  height: 108px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(176 208 255 / 0.22), transparent 72%);
+  filter: blur(9px);
+  content: '';
+}
+
+.lp-island[data-active='true'] .lp-island-top {
+  box-shadow:
+    inset 0 0 0 1px rgb(94 231 255 / 0.38),
+    inset 0 0 80px rgb(94 231 255 / 0.12),
+    0 0 44px -8px var(--island-glow, rgb(94 231 255 / 0.7));
+}
+
+.lp-island[data-region='programming'] {
+  --island-tint: #1d2a2a;
+  --island-glow: rgb(255 207 92 / 0.5);
+}
+.lp-island[data-region='electronics'] {
+  --island-tint: #0e2b33;
+  --island-glow: rgb(89 224 255 / 0.6);
+}
+.lp-island[data-region='robotics'] {
+  --island-tint: #2a1626;
+  --island-glow: rgb(255 122 156 / 0.55);
+}
+.lp-island[data-region='cad'] {
+  --island-tint: #1e1738;
+  --island-glow: rgb(185 139 255 / 0.55);
+}
+.lp-island[data-region='mathematics'] {
+  --island-tint: #102a1d;
+  --island-glow: rgb(142 240 168 / 0.5);
+}
+
+/* The plaque names the island, and sits clear of the road's entry at the top centre. */
+.lp-island .lp-band-label {
+  top: 14px;
+  right: 18px;
+  left: auto;
+  z-index: 2;
+  max-width: calc(100% - 36px);
+}
+
+.lp-island .lp-band-label .lp-band-count {
+  color: #8fa6c8;
+}
+
+/* The road is a bridge between islands: a dark casing with a lit core. */
+.lp-road {
+  z-index: 2;
+}
+
+.lp-road-glow {
+  stroke-width: 58;
+  opacity: 0.16;
+}
+
+.lp-road-curb {
+  stroke-width: 36;
+}
+
+.lp-road-bed {
+  stroke-width: 26;
+}
+
+@media (max-width: 767px) {
+  .lp-island-top {
+    inset: 6px 8px 26px;
+  }
+
+  .lp-island .lp-band-label {
+    top: 10px;
+    right: 10px;
+  }
+}
+
+/* ---- The 3D stage ----
+ *
+ * A transparent canvas pinned to the viewport, under the plaques and platforms. The scene's camera
+ * is driven from the same scroll offset as the pin, and it is orthographic, so the ground it draws
+ * lands exactly under the DOM positions the page already lays out. When it is up, the CSS slabs and
+ * the SVG road step aside — the scene owns the ground and the road; the DOM keeps the labels, the
+ * platforms and every state mark.
+ */
+
+.lp-stage3d {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100vh;
+  pointer-events: none;
+  transform: translate3d(0, var(--lp-pin, 0px), 0);
+}
+
+.lp-world[data-stage='3d'] .lp-island-slab,
+.lp-world[data-stage='3d'] .lp-island-top,
+.lp-world[data-stage='3d'] .lp-island::after,
+.lp-world[data-stage='3d'] .lp-road {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-stage3d {
+    transform: translate3d(0, var(--lp-pin, 0px), 0);
+  }
+}
+
+/* ============================================================================
+ * The gold flag
+ *
+ * The reference marks the stop you are on with a pennant, not a pill: a gold flash you can find
+ * from across the city without reading a word. The pole is planted in the platform's top edge and
+ * the cloth is a clipped pennant that waves; reduced motion holds it still.
+ * ========================================================================= */
+
+.lp-flag {
+  position: absolute;
+  left: 50%;
+  top: -22px;
+  z-index: 4;
+  width: 20px;
+  height: 22px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.lp-flag-pole {
+  position: absolute;
+  left: 5px;
+  bottom: 0;
+  width: 1.5px;
+  height: 22px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #fff3c4, #f4b72c 60%, #c98a12);
+  box-shadow: 0 0 9px rgb(255 208 92 / 0.85);
+}
+
+.lp-flag-cloth {
+  position: absolute;
+  left: 6px;
+  top: 0;
+  width: 15px;
+  height: 9px;
+  background: linear-gradient(118deg, #fff0b8, #f7bd3a 58%, #e39b18);
+  clip-path: polygon(0 0, 100% 16%, 76% 50%, 100% 84%, 0 100%);
+  transform-origin: 0 50%;
+  box-shadow: 0 0 14px rgb(255 190 70 / 0.6);
+  animation: lp-flag-wave 3.6s ease-in-out infinite;
+}
+
+@keyframes lp-flag-wave {
+  0%,
+  100% {
+    transform: skewY(-3deg) scaleX(1);
+  }
+  50% {
+    transform: skewY(4deg) scaleX(0.93);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-flag-cloth {
+    animation: none;
+  }
+}
+
+/* The platform under the flag wears the same gold. */
+.lp-node[data-state='current'] .lp-state-ring {
+  box-shadow:
+    0 0 0 2px rgb(255 209 102 / 0.85),
+    0 0 26px rgb(255 190 60 / 0.55);
+}
+
+.lp-node[data-state='current'] .lp-plaza {
+  background:
+    radial-gradient(circle at 50% 40%, rgb(255 214 122 / 0.22), transparent 62%),
+    linear-gradient(180deg, rgb(24 22 16 / 0.9), rgb(14 16 26 / 0.92));
+}
+
+/* ============================================================================
+ * The reference pass
+ *
+ * The map is right and the ground is real; what is still wrong is scale and chrome. The reference is
+ * a full-bleed city with a floating HUD: islands a few hundred pixels across, a stop that is a small
+ * disc with an icon, a name only where it is needed, and three thin bars of interface over the top.
+ * This pass takes the page's own furniture down to that weight — nothing is removed from the DOM, so
+ * every name is still in the button's aria-label and still in the tab order; only the ink is smaller.
+ * ========================================================================= */
+
+/* ---- Stops are discs, not billboards ---- */
+
+.lp-platform {
+  width: 68px;
+  height: 62px;
+  padding-bottom: 3px;
+}
+
+.lp-art {
+  width: 54px;
+  height: 49px;
+  /* The structure stands on the pad's front half, so its base sits on the painted floor rather than
+   * hanging past the ellipse. */
+  bottom: 10px;
+}
+
+.lp-node {
+  max-width: 116px;
+}
+
+.lp-label {
+  min-height: 15px;
+  max-width: 104px;
+  padding: 2px 4px 2px 2px;
+  border-radius: 6px;
+  font-size: 7.2px;
+  line-height: 1.1;
+  gap: 3px;
+}
+
+.lp-number {
+  width: 11px;
+  height: 11px;
+  font-size: 6px;
+}
+
+/* The resting glyphs have to carry the state at a glance: at 68 pixels the mark is the only thing
+ * that separates "done" from "locked" before you hover. */
+.lp-mark {
+  top: 6px;
+  right: 3px;
+  width: 16px;
+  height: 16px;
+  padding: 2px;
+  border-width: 1.6px;
+  stroke-width: 3;
+}
+
+.lp-spark {
+  width: 8px;
+  height: 8px;
+}
+
+.lp-spark-a {
+  top: 14px;
+  right: 16px;
+}
+
+.lp-spark-b {
+  top: 30px;
+  left: 14px;
+  width: 6px;
+  height: 6px;
+}
+
+.lp-spark-c {
+  top: 46px;
+  right: 9px;
+  width: 5px;
+  height: 5px;
+}
+
+.lp-now {
+  padding: 1px 6px;
+  font-size: 8px;
+}
+
+/* Only the stop you are on, or the one you are looking at, carries its name — the reference's rule,
+ * and the reason its city reads as a city instead of a list. Hover and focus bring the rest back. */
+.lp-node[data-label='compact'] .lp-label {
+  opacity: 0;
+  transform: translateY(4px) scale(0.96);
+  pointer-events: none;
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
+}
+
+.lp-node[data-label='compact']:hover .lp-label,
+.lp-node[data-label='compact']:focus-visible .lp-label {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+/* ---- Stops sit *on* a painting now, not on a flat deck ---- */
+
+.lp-platform {
+  filter: drop-shadow(0 4px 10px rgb(3 7 16 / 0.72));
+}
+
+/* The disc art is the one thing on the page that is *not* painted, so it has to hold its own against a
+ * vivid illustration: a touch more light and a rim that reads at 76 pixels. */
+.lp-art {
+  filter: brightness(1.16) saturate(1.05) drop-shadow(0 0 10px rgb(120 190 255 / 0.28));
+}
+
+.lp-state-ring {
+  border-color: rgb(196 224 255 / 0.5);
+  box-shadow:
+    0 0 14px rgb(120 186 255 / 0.32),
+    inset 0 0 10px rgb(10 18 32 / 0.5);
+}
+
+.lp-plaza {
+  /* The discs are the page's own furniture standing on a painting, so they have to read as lit slate
+   * plates rather than as holes cut in the artwork. */
+  background:
+    radial-gradient(circle at 50% 38%, rgb(166 190 226 / 0.72), transparent 70%),
+    linear-gradient(180deg, rgb(74 94 128 / 0.97), rgb(30 40 64 / 0.98));
+  box-shadow:
+    inset 0 0 0 1.5px rgb(206 228 255 / 0.5),
+    inset 0 10px 18px -12px rgb(0 0 0 / 0.85),
+    0 0 22px rgb(8 14 26 / 0.6);
+}
+
+/* The state ring is what carries "done / current / locked" before anyone hovers, so at 68 pixels it
+ * gets weight: a bright border, a halo, and an inner shadow that makes it a lip rather than a line. */
+.lp-state-ring {
+  border-width: 2px;
+  border-color: rgb(190 220 255 / 0.72);
+  box-shadow:
+    0 0 12px rgb(120 190 255 / 0.42),
+    inset 0 0 9px rgb(8 16 30 / 0.5);
+}
+
+.lp-node[data-state='completed'] .lp-state-ring {
+  border-color: rgb(255 228 168 / 0.85);
+  box-shadow:
+    0 0 14px rgb(255 200 110 / 0.45),
+    inset 0 0 9px rgb(8 16 30 / 0.5);
+}
+
+.lp-node[data-state='current'] .lp-state-ring {
+  border-width: 2.5px;
+  border-color: #ffd166;
+  box-shadow:
+    0 0 20px rgb(255 190 70 / 0.62),
+    inset 0 0 10px rgb(8 16 30 / 0.45);
+}
+
+.lp-node[data-state='locked'] .lp-state-ring {
+  border-color: rgb(150 170 196 / 0.55);
+}
+
+/* Measured against the reference: its skyline is bright and highly saturated, not recessed. An earlier
+ * pass held the plates to 0.74 brightness to make the islands win the value test, and that fixed the
+ * hierarchy by draining the city to mean luma 39 — half the reference's. The islands now win on local
+ * contrast and neon instead, and the city is allowed its light again. */
+.lp-plate {
+  filter: saturate(1.28) contrast(1.02) brightness(0.95);
+  /* Painted plates have no border: the skyline dissolves at the top and bottom instead of stopping on
+   * a straight line, so the eye cannot find a seam where the 3D cliffs meet the city behind them. The
+   * middle of the plate keeps its full detail — a radial mask here dimmed the whole painting. */
+}
+
+/* Each plate dissolves on its own shape, so the three boundaries never line up into a band the eye can
+ * follow. Generous solid stops keep the skyline bright in the middle — an earlier radial mask that
+ * thinned the centre flattened the whole city. */
+.lp-plate-far {
+  mask-image: radial-gradient(150% 118% at 44% 40%, #000 64%, rgb(0 0 0 / 0.72) 84%, transparent 100%);
+  -webkit-mask-image: radial-gradient(
+    150% 118% at 44% 40%,
+    #000 64%,
+    rgb(0 0 0 / 0.72) 84%,
+    transparent 100%
+  );
+}
+
+.lp-plate-mid {
+  mask-image: radial-gradient(132% 108% at 60% 58%, #000 66%, rgb(0 0 0 / 0.7) 86%, transparent 100%);
+  -webkit-mask-image: radial-gradient(
+    132% 108% at 60% 58%,
+    #000 66%,
+    rgb(0 0 0 / 0.7) 86%,
+    transparent 100%
+  );
+}
+
+.lp-plate-near {
+  /* The haze is painted with no edge of its own, so the mask is only a long dissolve: the cloud sea
+   * rises into the city over the bottom third instead of starting on a line. A tighter mask here was
+   * what turned the old photographic plate into a slab across the frame. */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgb(0 0 0 / 0.05) 28%,
+    rgb(0 0 0 / 0.34) 50%,
+    rgb(0 0 0 / 0.78) 68%,
+    #000 86%,
+    #000 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgb(0 0 0 / 0.05) 28%,
+    rgb(0 0 0 / 0.34) 50%,
+    rgb(0 0 0 / 0.78) 68%,
+    #000 86%,
+    #000 100%
+  );
+}
+
+/* ---- Painted stops: the disc is an illustration, not a control ---- */
+
+.lp-plaza {
+  /* The painted pad *is* the disc: it fills the platform, so the hand-drawn ellipse, its rim and its
+   * light are the stop's shape rather than a plate sitting inside a vector one. */
+  inset: 0;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  box-shadow: none;
+  /* The painted pad is a stone floor, not a glass lid. The legacy rule left opacity at 0.72, so the
+   * city showed through every disc and the pads read as pale translucent coins on the plate. */
+  opacity: 1;
+}
+
+/* The old CSS plinth is what was still drawing a flat pale ellipse behind the landmark. */
+.lp-platform::before {
+  display: none;
+}
+
+/* The vector plinth rings go: the pad's own painted rim carries the edge now, in the state colour. */
+.lp-platform::before,
+.lp-node[data-state='current'] .lp-platform::before,
+.lp-node[data-state='completed'] .lp-platform::before,
+.lp-node[data-state='available'] .lp-platform::before,
+.lp-node[data-state='locked'] .lp-platform::before {
+  box-shadow: none;
+}
+
+/* Keyboard focus stays a crisp ring — but it is a focus ring, not the stop's decoration, so it lives
+ * on the platform and only appears for keyboard users. */
+.lp-node:focus-visible .lp-platform {
+  outline: 2px solid #9be3ff;
+  outline-offset: 4px;
+  border-radius: 50%;
+}
+
+/* The landmark's frame: it sits exactly where the art sat, holds the vector while the painted
+ * raster is being made, then shows the raster instead. */
+.lp-art-slot {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  z-index: 2;
+  /* The structure stands *in* the pad, not on top of it: at 46 of 68 pixels the painted floor and its
+   * rim still read around the building, which is what keeps the disc legible as a plaza. */
+  width: 44px;
+  height: 40px;
+  transform: translateX(-50%);
+}
+
+.lp-art-slot .lp-art {
+  position: relative;
+  left: 0;
+  bottom: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lp-art-slot[data-painted='true'] svg {
+  visibility: hidden;
+}
+
+.lp-art-paint {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  /* A painted keyline: the structure's edge against the stone floor. Without it the glyph's mass and
+   * the pad sit at the same value and the silhouette dissolves at 100%. The raster carries its own
+   * dark seat, so this only deepens the contact edge — plus the bloom that makes a 44-pixel glyph read
+   * as lit neon rather than as a coloured sticker. */
+  filter:
+    drop-shadow(0 1.5px 1.5px rgb(0 0 0 / 0.7)),
+    drop-shadow(0 0 4px rgb(255 120 200 / 0.35));
+}
+
+/* A locked stop is not lit: it keeps the seat and loses the bloom. */
+.lp-node[data-state='locked'] .lp-art-paint {
+  filter: drop-shadow(0 1.5px 1.5px rgb(0 0 0 / 0.7));
+}
+
+/* The current stop is the frame's gold one, so its bloom is gold. */
+.lp-node[data-state='current'] .lp-art-paint {
+  filter:
+    drop-shadow(0 1.5px 1.5px rgb(0 0 0 / 0.75)),
+    drop-shadow(0 0 6px rgb(255 200 110 / 0.55));
+}
+
+/* A small struck medallion in the disc's upper right — not a badge. At 13 of 68 pixels it is a note of
+ * state, clearly subordinate to the stone floor, which is what the reference's stop furniture does. */
+.lp-seal {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  z-index: 4;
+  width: 13px;
+  height: 13px;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6));
+}
+
+/* The landmark is still vector: give it the pad's light so it reads as a structure on the deck. */
+.lp-art {
+  filter: brightness(1.12) saturate(1.06) drop-shadow(0 3px 4px rgb(2 6 14 / 0.7))
+    drop-shadow(0 0 9px rgb(255 196 132 / 0.3));
+}
+
+/* ---- Islands shrink to the reference's footprint ---- */
+
+.lp-island .lp-band-label {
+  gap: 5px;
+  padding: 3px 9px 3px 3px;
+  border-radius: 10px;
+  font-size: 9px;
+}
+
+.lp-island .lp-band-number {
+  width: 17px;
+  height: 17px;
+  font-size: 8px;
+}
+
+.lp-island .lp-band-count {
+  font-size: 8px;
+}
+
+/* ---- Chrome floats over the city ---- */
+
+.lp-root {
+  padding-top: 10px;
+}
+
+.lp-header {
+  position: relative;
+  z-index: 6;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  margin-top: 0;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgb(14 20 40 / 0.92), rgb(10 14 30 / 0.86));
+  box-shadow:
+    0 18px 44px -30px #000,
+    0 0 0 1px rgb(94 231 255 / 0.16) inset;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.lp-header::after {
+  display: none;
+}
+
+.lp-header-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: baseline;
+}
+
+.lp-kicker {
+  margin: 0;
+  font-size: 10px;
+}
+
+.lp-title {
+  max-width: none;
+  font-size: clamp(1.05rem, 1.45vw, 1.35rem);
+  letter-spacing: -0.02em;
+}
+
+.lp-sub {
+  max-width: 58ch;
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  opacity: 0.8;
+}
+
+.lp-facts {
+  display: none;
+}
+
+.lp-aside {
+  min-width: 240px;
+  padding: 10px 14px;
+  border-radius: 14px;
+}
+
+.lp-progress {
+  font-size: 16px;
+}
+
+.lp-aside-note,
+.lp-aside-label {
+  font-size: 9.5px;
+}
+
+.lp-aside .lp-runner-link {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 10.5px;
+}
+
+.lp-legend {
+  position: fixed;
+  bottom: 14px;
+  left: 14px;
+  z-index: 30;
+  gap: 6px 14px;
+  width: auto;
+  max-width: calc(100vw - 28px);
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid rgb(94 231 255 / 0.18);
+  border-radius: 999px;
+  background: rgb(8 12 26 / 0.86);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 16px 40px -28px #000;
+}
+
+.lp-districts {
+  position: sticky;
+  top: 6px;
+  z-index: 20;
+  border-radius: 14px;
+  background: rgb(8 12 26 / 0.88);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* The city starts behind the header rather than under a stack of cards. */
+.lp-world {
+  margin-top: -104px;
+  border-radius: 26px;
+}
+
+@media (max-width: 767px) {
+  .lp-legend {
+    display: none;
+  }
+
+  .lp-header {
+    grid-template-columns: 1fr;
+  }
+
+  .lp-world {
+    margin-top: -76px;
+  }
+}
+
+/* ============================================================================
+   The reference HUD
+   ----------------------------------------------------------------------------
+   The reference is a full-bleed isometric city with the interface floating over
+   it as plates, not a document with a header above a picture. Everything below
+   re-seats the page's existing elements — the title block, the progress aside, the
+   legend, the district nav — as those plates. Nothing is removed from the DOM that
+   carries meaning; the h1 is visually hidden rather than deleted.
+   ========================================================================== */
+
+.lp-root {
+  padding: 0;
+  background: #06041a;
+}
+
+.lp-world {
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+}
+
+/* ---- Corner plates ---- */
+
+.lp-header {
+  position: fixed;
+  top: 182px;
+  left: 16px;
+  z-index: 45;
+  display: block;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  padding: 12px 16px 14px;
+  border: 1px solid rgb(94 231 255 / 0.55);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgb(9 16 40 / 0.93), rgb(6 10 26 / 0.9));
+  box-shadow:
+    0 0 26px rgb(94 231 255 / 0.18),
+    inset 0 0 22px rgb(94 231 255 / 0.07);
+  backdrop-filter: blur(7px);
+}
+
+.lp-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #f2fbff;
+}
+
+.lp-kicker svg {
+  width: 22px;
+  height: 22px;
+  color: #5ee7ff;
+}
+
+/* The h1 stays in the accessibility tree; the plate carries the brand line instead. */
+.lp-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.lp-sub,
+.lp-facts {
+  display: none;
+}
+
+.lp-aside {
+  position: fixed;
+  top: 182px;
+  right: 16px;
+  z-index: 45;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 12px 74px 14px 16px;
+  border: 1px solid rgb(94 231 255 / 0.55);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgb(9 16 40 / 0.93), rgb(6 10 26 / 0.9));
+  box-shadow:
+    0 0 26px rgb(94 231 255 / 0.18),
+    inset 0 0 22px rgb(94 231 255 / 0.07);
+  backdrop-filter: blur(7px);
+}
+
+/* The avatar the reference puts in the progress plate. */
+.lp-aside::after {
+  content: '';
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgb(94 231 255 / 0.55);
+  background:
+    radial-gradient(circle at 50% 30%, #ffd7a6 0 34%, transparent 35%),
+    radial-gradient(ellipse at 50% 96%, #2f4570 0 52%, transparent 53%),
+    radial-gradient(circle at 50% 45%, #1b2a4a, #0b1226);
+  box-shadow: 0 0 14px rgb(94 231 255 / 0.25);
+}
+
+.lp-aside-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8fb6d6;
+}
+
+.lp-progress {
+  margin: 2px 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f2fbff;
+}
+
+.lp-aside-percent {
+  position: absolute;
+  top: 40px;
+  right: 16px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #8af29a;
+}
+
+.lp-meter {
+  height: 9px;
+  border-radius: 999px;
+  background: rgb(8 20 40 / 0.85);
+  border: 1px solid rgb(94 231 255 / 0.25);
+  overflow: hidden;
+}
+
+.lp-meter-fill {
+  background: linear-gradient(90deg, #48e07a, #9bf76d);
+  box-shadow: 0 0 12px rgb(72 224 122 / 0.75);
+}
+
+.lp-aside-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.lp-aside-note {
+  font-size: 11px;
+  color: #9fb6d4;
+}
+
+/* ---- Legend: four icon chips, bottom left ---- */
+
+.lp-legend {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 9px 14px;
+  border: 1px solid rgb(94 231 255 / 0.45);
+  border-radius: 14px;
+  background: rgb(8 13 32 / 0.92);
+  box-shadow: 0 0 22px rgb(94 231 255 / 0.14);
+  backdrop-filter: blur(7px);
+}
+
+.lp-legend-title,
+.lp-legend-note {
+  display: none;
+}
+
+.lp-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #dfeaff;
+}
+
+.lp-legend-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+
+.lp-legend-item[data-state='completed'] .lp-legend-dot {
+  background: radial-gradient(circle at 50% 36%, #6cf79b, #17a34a);
+  box-shadow: 0 0 10px rgb(75 224 138 / 0.8);
+}
+
+.lp-legend-item[data-state='current'] .lp-legend-dot {
+  background: radial-gradient(circle at 50% 36%, #ffe08a, #ffb020);
+  box-shadow: 0 0 10px rgb(255 176 32 / 0.8);
+}
+
+.lp-legend-item[data-state='available'] .lp-legend-dot {
+  background: radial-gradient(circle at 50% 36%, rgb(20 40 70), rgb(8 16 34));
+  border: 2px solid #5ee7ff;
+  box-shadow: 0 0 10px rgb(94 231 255 / 0.8);
+}
+
+.lp-legend-item[data-state='locked'] .lp-legend-dot {
+  background: radial-gradient(circle at 50% 36%, #4a5578, #232b45);
+  box-shadow: inset 0 -2px 4px rgb(0 0 0 / 0.5);
+}
+
+/* ---- District nav: a slim plate under the top edge ---- */
+
+.lp-districts {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 46;
+  width: min(820px, 58vw);
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid rgb(94 231 255 / 0.4);
+  border-radius: 14px;
+  background: rgb(8 13 32 / 0.92);
+  box-shadow: 0 0 22px rgb(94 231 255 / 0.14);
+  backdrop-filter: blur(7px);
+}
+
+.lp-map-eyebrow,
+.lp-map-count {
+  display: none;
+}
+
+.lp-map-bar {
+  padding: 0;
+}
+
+.lp-map-current {
+  font-size: 12px;
+}
+
+.lp-districts-track {
+  gap: 6px;
+  padding-bottom: 2px;
+}
+
+.lp-district-chip {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.lp-district-meter {
+  height: 3px;
+}
+
+/* ---- Tagline pill, bottom right ---- */
+
+.lp-tagline {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid rgb(255 209 102 / 0.55);
+  border-radius: 999px;
+  background: rgb(10 14 34 / 0.92);
+  color: #f6e6c0;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 0 22px rgb(255 176 32 / 0.18);
+  backdrop-filter: blur(7px);
+}
+
+.lp-tagline-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #ffd166, #ff7a9c);
+  box-shadow: 0 0 10px rgb(255 176 32 / 0.7);
+}
+
+.lp-foot {
+  display: none;
+}
+
+/* ---- Stops: reference markers, not model platforms ---- */
+
+.lp-node {
+  position: absolute;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.lp-marker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.lp-marker-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.lp-marker[data-state='completed'] {
+  background: radial-gradient(circle at 50% 36%, #6cf79b, #17a34a 68%, #0b6b32);
+  color: #05230f;
+  box-shadow:
+    0 0 0 2px rgb(108 247 155 / 0.5),
+    0 0 16px rgb(75 224 138 / 0.6),
+    inset 0 -3px 6px rgb(0 40 18 / 0.55);
+}
+
+.lp-marker[data-state='current'] {
+  width: 52px;
+  height: 52px;
+  background: radial-gradient(circle at 50% 36%, #ffe08a, #ffb020 66%, #d97a06);
+  color: #3d2100;
+  box-shadow:
+    0 0 0 3px rgb(255 209 102 / 0.55),
+    0 0 26px rgb(255 176 32 / 0.8),
+    inset 0 -3px 8px rgb(90 40 0 / 0.45);
+}
+
+.lp-marker[data-state='current'] .lp-marker-icon {
+  width: 25px;
+  height: 25px;
+}
+
+.lp-marker[data-state='available'] {
+  background: radial-gradient(circle at 50% 36%, rgb(20 40 70 / 0.92), rgb(8 16 34 / 0.96));
+  box-shadow: 0 0 14px rgb(94 231 255 / 0.45);
+}
+
+.lp-marker[data-state='locked'] {
+  background: radial-gradient(circle at 50% 36%, #4a5578, #232b45 70%);
+  color: #cdd8ee;
+  box-shadow:
+    0 0 0 2px rgb(120 140 180 / 0.35),
+    inset 0 -3px 6px rgb(0 0 0 / 0.5);
+}
+
+.lp-marker-ring {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 3px solid #5ee7ff;
+  box-shadow:
+    0 0 12px rgb(94 231 255 / 0.9),
+    inset 0 0 8px rgb(94 231 255 / 0.55);
+}
+
+.lp-node:hover .lp-marker {
+  transform: scale(1.08);
+}
+
+.lp-node:focus-visible {
+  outline: none;
+}
+
+.lp-node:focus-visible .lp-marker {
+  box-shadow:
+    0 0 0 4px #0a1020,
+    0 0 0 7px #8ef0ff;
+}
+
+.lp-label {
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 4px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 268px;
+  padding: 5px 10px;
+  border: 1px solid rgb(94 231 255 / 0.35);
+  border-radius: 10px;
+  background: rgb(7 12 28 / 0.94);
+  color: #eaf4ff;
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+
+.lp-node:hover .lp-label,
+.lp-node:focus-visible .lp-label,
+.lp-node[data-label='full'] .lp-label {
+  opacity: 1;
+}
+
+.lp-node[data-state='current'] .lp-label {
+  border-color: rgb(255 209 102 / 0.7);
+  box-shadow: 0 0 16px rgb(255 176 32 / 0.28);
+}
+
+.lp-name {
+  max-width: 214px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lp-number {
+  color: #8fb6d6;
+}
+
+/* ---- District name plates, as the reference has them ---- */
+
+.lp-band-label {
+  border: 1px solid rgb(94 231 255 / 0.45);
+  border-radius: 12px;
+  background: rgb(8 13 32 / 0.9);
+  box-shadow: 0 0 20px rgb(94 231 255 / 0.16);
+  backdrop-filter: blur(6px);
+}
+
+@media (max-width: 1100px) {
+  .lp-header,
+  .lp-aside {
+    position: static;
+    width: auto;
+    max-width: none;
+  }
+
+  .lp-aside::after {
+    display: none;
+  }
+
+  .lp-districts {
+    position: static;
+    transform: none;
+    width: auto;
+  }
+
+  .lp-legend {
+    position: static;
+    flex-wrap: wrap;
+  }
+
+  .lp-tagline {
+    display: none;
+  }
+}
+
+/* The plateaus are drawn by the WebGL scene now: its slabs carry the roof texture, the rim light and
+ * the road that crosses them. The CSS slab and top were opaque, so they covered the canvas — the
+ * road disappeared the moment it reached an island and every plateau read as a flat gradient card.
+ * They stay in the DOM (the island is still a box for the label and the markers) and paint nothing. */
+.lp-island-slab,
+.lp-island-top {
+  background: none;
+  box-shadow: none;
+  filter: none;
+  border: 0;
+}
+
+.lp-island-slab::after {
+  display: none;
+}
+
+/* ============================================================================
+   The lit dusk
+   ----------------------------------------------------------------------------
+   The reference is not a night city: it stands in a sunset, and the sky behind the skyline is the
+   brightest thing in the frame. Ours was a near-black field — #070a18 with a dark plate over it —
+   which is why the frame read night-dark at mean value 0.476 while the reference sits near 0.6, and
+   why 46% of the frame landed in the single blue bin. This paints the sky, reveals it above the
+   distant skyline, and lifts the void between the plateaus to the same dusk, so the colour event is
+   the material behind the city rather than a filter laid over the whole picture.
+   ========================================================================== */
+
+.lp-backdrop-sky {
+  position: absolute;
+  inset: 0;
+  height: 100vh;
+  background:
+    radial-gradient(42% 26% at 47% 52%, rgb(255 244 214 / 0.9), transparent 68%),
+    radial-gradient(68% 34% at 47% 54%, rgb(255 170 120 / 0.72), transparent 74%),
+    radial-gradient(90% 48% at 50% 40%, rgb(255 96 160 / 0.55), transparent 76%),
+    linear-gradient(
+      180deg,
+      #2c1452 0%,
+      #58206f 16%,
+      #8f2b82 30%,
+      #c93a86 41%,
+      #f76a86 50%,
+      #ff9a70 58%,
+      #ffcf9a 64%,
+      #6a2358 76%,
+      #2a0f3e 100%
+    );
+}
+
+/* Let the sky through above the distant skyline instead of keeping the plate's own night above it. */
+.lp-plate-far {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0 10%, rgb(0 0 0 / 0.45) 30%, #000 62%);
+  mask-image: linear-gradient(180deg, transparent 0 10%, rgb(0 0 0 / 0.45) 30%, #000 62%);
+}
+
+/* The plates are a blue night painting. Graded toward the dusk they now stand in — magenta through
+   the middle, warm at the horizon — with screen so the lit windows survive the grade. */
+.lp-plate {
+  filter: saturate(1.12) brightness(1.16) contrast(0.98);
+}
+
+.lp-plate-far::after,
+.lp-plate-mid::after {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(80% 40% at 50% 46%, rgb(255 110 170 / 0.34), transparent 76%),
+    linear-gradient(180deg, transparent 30%, rgb(255 150 120 / 0.2) 52%, transparent 72%);
+  mix-blend-mode: screen;
+  content: '';
+}
+
+/* The void between the plateaus is dusk, not black: it is what the eye reads in every gap, and the
+   gaps are a sixth of the frame. */
+.lp-world {
+  background:
+    radial-gradient(60% 26% at 48% 56%, rgb(255 146 126 / 0.22), transparent 72%),
+    linear-gradient(180deg, #341857 0%, #5b2270 36%, #7a2a6d 56%, #2a1042 100%);
+}
+
+.lp-world::before {
+  background:
+    radial-gradient(80% 22% at 50% 0%, rgb(255 170 200 / 0.12), transparent 78%),
+    linear-gradient(180deg, transparent 0 74%, rgb(20 6 32 / 0.35) 100%);
+}
+
+/* The veil that used to dim the city to a silhouette: a sunset sky is bright, so it only separates
+   the layers now. */
+.lp-backdrop-fade {
+  background:
+    linear-gradient(180deg, rgb(40 16 60 / 0.08) 0%, transparent 34%, rgb(24 8 40 / 0.16) 100%),
+    radial-gradient(120% 70% at 50% 40%, transparent 52%, rgb(26 8 40 / 0.34) 100%);
+}
+
+/* The plates are painted in a blue night. `color` blending repaints their hue toward the dusk without
+ * touching their luminance, which is the one thing that must survive: the city reads as silhouettes
+ * against a lit sky, not as a second dimmer sky. This is a material grade on the backdrop art, not a
+ * filter over the frame — the road, the rock and the markers keep their own materials. */
+.lp-plate::before {
+  position: absolute;
+  inset: 0;
+  background: #ff4fae;
+  mix-blend-mode: color;
+  opacity: 0.5;
+  content: '';
+}
+
+.lp-plate-near::before {
+  opacity: 0.36;
+}
+
+/* Stop weight, not one uniform disc.
+ *
+ * The reference's stops are read at a glance by size: the far, locked ones are small and dim, the
+ * open one is mid, the lesson you are on is the largest thing on its plateau. Same four states, same
+ * aria-labels and the same focus box — only the weight changes. */
+.lp-marker[data-state='locked'] {
+  width: 26px;
+  height: 26px;
+  opacity: 0.6;
+  box-shadow:
+    0 0 0 1.5px rgb(120 140 180 / 0.3),
+    inset 0 -2px 4px rgb(0 0 0 / 0.5);
+}
+
+.lp-marker[data-state='locked'] .lp-marker-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.lp-marker[data-state='available'] {
+  width: 32px;
+  height: 32px;
+}
+
+.lp-marker[data-state='available'] .lp-marker-ring {
+  width: 19px;
+  height: 19px;
+  border-width: 2.5px;
+}
+
+.lp-marker[data-state='completed'] {
+  width: 33px;
+  height: 33px;
+}
+
+.lp-marker[data-state='completed'] .lp-marker-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.lp-marker[data-state='current'] {
+  width: 58px;
+  height: 58px;
+  box-shadow:
+    0 0 0 3px rgb(255 209 102 / 0.6),
+    0 0 34px rgb(255 176 32 / 0.9),
+    inset 0 -3px 8px rgb(90 40 0 / 0.45);
+}
+
+.lp-node[data-state='current']::before {
+  position: absolute;
+  width: 82px;
+  height: 82px;
+  border: 2px solid rgb(255 209 102 / 0.45);
+  border-radius: 50%;
+  content: '';
+  animation: lp-ping 2.6s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes lp-ping {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.72);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-node[data-state='current']::before {
+    animation: none;
+    opacity: 0.5;
+    transform: scale(0.9);
+  }
+}
+
+/* The sky gets a real share of the frame.
+ *
+ * The plates were full-height, so every gap between the plateaus showed the dark underside of the
+ * city and the sunset only survived as a sliver along the top edge. The city now sits low — its
+ * skyline begins around a third of the way down — and the sky above it is the frame's ground: the
+ * islands read as floating in a lit dusk instead of pasted on a dark field. */
+.lp-plate {
+  top: auto;
+  bottom: -14vh;
+  height: 33vh;
+}
+
+.lp-plate-far {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0 6%, rgb(0 0 0 / 0.4) 26%, #000 58%);
+  mask-image: linear-gradient(180deg, transparent 0 6%, rgb(0 0 0 / 0.4) 26%, #000 58%);
+}
+
+.lp-plate-mid {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0 4%, #000 34%);
+  mask-image: linear-gradient(180deg, transparent 0 4%, #000 34%);
+}
+
+.lp-plate-near {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0 14%, #000 46%);
+  mask-image: linear-gradient(180deg, transparent 0 14%, #000 46%);
+}
+
+/* The sunset band moves to where the skyline is: rose and amber just above the city, violet above
+ * that, so the light comes from behind the skyline rather than the top of the screen. */
+.lp-backdrop-sky {
+  background:
+    radial-gradient(40% 30% at 46% 40%, rgb(255 236 190 / 0.32), transparent 70%),
+    radial-gradient(72% 40% at 46% 42%, rgb(255 142 96 / 0.26), transparent 74%),
+    radial-gradient(96% 56% at 50% 36%, rgb(255 86 152 / 0.5), transparent 78%),
+    linear-gradient(
+      180deg,
+      #35175f 0%,
+      #6a2280 12%,
+      #a62f8c 22%,
+      #e0458a 30%,
+      #ff6f86 36%,
+      #ffa274 42%,
+      #ffd6a4 46%,
+      #8a2f63 56%,
+      #46164a 72%,
+      #2a0f3e 100%
+    );
+}
+
+/* The band the city used to carry is now mostly sky, so it only strengthens the horizon. */
+.lp-backdrop::after {
+  background:
+    radial-gradient(52% 18% at 46% 39%, rgb(255 120 196 / 0.3), transparent 74%),
+    linear-gradient(180deg, transparent 22%, rgb(255 118 170 / 0.2) 33%, transparent 44%),
+    radial-gradient(74% 30% at 50% 4%, rgb(124 72 255 / 0.26), transparent 72%);
+}
+
+/* ============================================================================
+   Light as a relationship, not a slider
+   ----------------------------------------------------------------------------
+   The last pass let the sunset sky carry as much light as the islands, so the backdrop matched the
+   islands' luma (1.01) and the frame as a whole over-brightened to 0.665. The fix is to change both
+   ends at once: the sky and the distant city are dimmed and cooled (the sky is a *backdrop* — it is
+   allowed to be darker than the thing in front of it), while the island surfaces were raised and
+   warmed in the scene. The contrast is then a property of the two materials, not of one exposure.
+   ========================================================================== */
+
+.lp-backdrop-sky {
+  filter: brightness(0.5) saturate(1.12);
+}
+
+.lp-plate {
+  filter: saturate(1.14) brightness(0.66) contrast(1.05);
+}
+
+.lp-backdrop::after {
+  opacity: 0.72;
+}
+
+/* The label slides back inside the frame when its stop is on the boundary. */
+.lp-label {
+  transform: translateX(calc(-50% + var(--lp-shift, 0px)));
+}
+
+/* ============================================================================
+   The galaxy
+   ----------------------------------------------------------------------------
+   The city is gone. A lesson is a star, a district is a constellation, and the route between them is
+   the course. Everything below replaces the painted plates, the sunset band, the island slabs and the
+   road with space: a violet field, gas, two parallax star fields, planets for stops and a lit jump
+   route. The purple stays; the skyline does not.
+   ========================================================================== */
+
+.lp-root {
+  background: #04010c;
+}
+
+.lp-world {
+  background:
+    radial-gradient(52% 34% at 26% 32%, rgb(96 38 190 / 0.34), transparent 72%),
+    radial-gradient(46% 30% at 74% 62%, rgb(214 40 140 / 0.24), transparent 74%),
+    radial-gradient(40% 26% at 58% 14%, rgb(40 96 200 / 0.2), transparent 76%),
+    linear-gradient(180deg, #070219 0%, #12052c 46%, #04010e 100%);
+  box-shadow: none;
+}
+
+.lp-world::before {
+  background: radial-gradient(60% 30% at 50% 40%, rgb(140 80 255 / 0.12), transparent 78%);
+}
+
+.lp-space {
+  background: transparent;
+}
+
+.lp-space-nebula {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(38% 26% at 22% 26%, rgb(126 58 255 / 0.5), transparent 70%),
+    radial-gradient(34% 24% at 78% 66%, rgb(255 64 180 / 0.34), transparent 72%),
+    radial-gradient(28% 20% at 62% 12%, rgb(70 150 255 / 0.26), transparent 74%),
+    radial-gradient(60% 40% at 50% 100%, rgb(90 24 160 / 0.4), transparent 78%);
+  filter: blur(6px);
+  opacity: 0.9;
+}
+
+/* Two fields at different scales: the near one is brighter and denser, the far one is dust. */
+.lp-space-stars {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 22%, rgb(255 255 255 / 0.95), transparent 60%),
+    radial-gradient(1.3px 1.3px at 28% 9%, rgb(198 224 255 / 0.9), transparent 60%),
+    radial-gradient(2px 2px at 41% 34%, rgb(255 255 255 / 0.8), transparent 60%),
+    radial-gradient(1.4px 1.4px at 55% 16%, rgb(255 210 255 / 0.85), transparent 60%),
+    radial-gradient(1.2px 1.2px at 68% 40%, rgb(190 232 255 / 0.75), transparent 60%),
+    radial-gradient(1.8px 1.8px at 81% 24%, rgb(255 255 255 / 0.8), transparent 60%),
+    radial-gradient(1.3px 1.3px at 92% 48%, rgb(255 226 200 / 0.8), transparent 60%),
+    radial-gradient(1.5px 1.5px at 7% 58%, rgb(255 255 255 / 0.7), transparent 60%),
+    radial-gradient(1.2px 1.2px at 34% 66%, rgb(206 200 255 / 0.7), transparent 60%),
+    radial-gradient(1.7px 1.7px at 61% 72%, rgb(255 255 255 / 0.72), transparent 60%),
+    radial-gradient(1.3px 1.3px at 84% 80%, rgb(180 226 255 / 0.66), transparent 60%),
+    radial-gradient(1.4px 1.4px at 48% 88%, rgb(255 214 255 / 0.7), transparent 60%);
+  background-size: 380px 380px;
+  background-repeat: repeat;
+  opacity: 0.9;
+}
+
+.lp-space-stars-far {
+  background-size: 760px 760px;
+  opacity: 0.55;
+  transform: scale(1.04);
+}
+
+/* ---- Planets for stops ---- */
+
+.lp-marker {
+  border-radius: 50%;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    filter 0.16s ease;
+}
+
+.lp-marker[data-state='locked'] {
+  background: radial-gradient(circle at 34% 28%, #7554d6, #2c1268 58%, #12062a 100%);
+  opacity: 0.72;
+  box-shadow:
+    0 0 0 1.5px rgb(168 128 255 / 0.4),
+    0 0 16px rgb(120 70 255 / 0.32),
+    inset -3px -4px 9px rgb(0 0 0 / 0.6);
+}
+
+.lp-marker[data-state='locked'] .lp-marker-icon {
+  color: #d9c8ff;
+}
+
+.lp-marker[data-state='available'] {
+  background: radial-gradient(circle at 34% 28%, #b6f4ff, #2f9adb 56%, #0a2740 100%);
+  box-shadow:
+    0 0 0 2px rgb(120 230 255 / 0.5),
+    0 0 22px rgb(80 200 255 / 0.6),
+    inset -3px -4px 9px rgb(0 30 60 / 0.55);
+}
+
+.lp-marker[data-state='completed'] {
+  background: radial-gradient(circle at 34% 28%, #b8ffd6, #22c07a 56%, #06351f 100%);
+  box-shadow:
+    0 0 0 2px rgb(120 255 190 / 0.5),
+    0 0 20px rgb(60 230 150 / 0.55),
+    inset -3px -4px 8px rgb(0 40 22 / 0.5);
+}
+
+.lp-marker[data-state='current'] {
+  background: radial-gradient(circle at 34% 28%, #fff6cf, #ffc23c 54%, #7a3300 100%);
+  box-shadow:
+    0 0 0 3px rgb(255 214 120 / 0.65),
+    0 0 40px rgb(255 180 60 / 0.85),
+    inset -3px -4px 10px rgb(90 40 0 / 0.45);
+}
+
+/* Every stop carries an orbit: a thin ring outside the body, the way a planet is drawn on a map. */
+.lp-node .lp-marker::after {
+  position: absolute;
+  inset: -6px;
+  border: 1px solid rgb(198 172 255 / 0.42);
+  border-radius: 50%;
+  content: '';
+  pointer-events: none;
+}
+
+.lp-node[data-state='current'] .lp-marker::after {
+  inset: -9px;
+  border-color: rgb(255 214 120 / 0.6);
+}
+
+.lp-node[data-state='completed'] .lp-marker::after {
+  border-color: rgb(150 255 200 / 0.45);
+}
+
+.lp-node[data-state='available'] .lp-marker::after {
+  border-color: rgb(150 230 255 / 0.5);
+}
+
+/* The name plate becomes a star chart label: dark glass, violet edge, near-white type. */
+.lp-label {
+  border-color: rgb(178 132 255 / 0.45);
+  background: rgb(12 6 28 / 0.94);
+  color: #f4ecff;
+  box-shadow:
+    0 0 0 1px rgb(90 40 160 / 0.5),
+    0 8px 26px -12px rgb(120 60 255 / 0.8);
+}
+
+.lp-number {
+  background: rgb(126 70 255 / 0.35);
+  color: #f0e4ff;
+}
+
+.lp-band-label {
+  border-color: rgb(178 132 255 / 0.4);
+  background: rgb(12 6 28 / 0.72);
+  color: #efe4ff;
+  box-shadow: 0 0 18px -6px rgb(140 80 255 / 0.7);
+}
+
+.lp-band-number {
+  background: rgb(126 70 255 / 0.5);
+  color: #ffffff;
+}
+
+.lp-band-count {
+  color: #c9b2ff;
+}
+
+/* ---- Chart labels: four corners, chosen by measurement ---- */
+
+.lp-band-label {
+  top: 9px;
+  left: 13px;
+  right: auto;
+  bottom: auto;
+}
+
+.lp-island[data-anchor='tr'] .lp-band-label {
+  left: auto;
+  right: 13px;
+}
+
+.lp-island[data-anchor='bl'] .lp-band-label {
+  top: auto;
+  bottom: 9px;
+}
+
+.lp-island[data-anchor='br'] .lp-band-label {
+  left: auto;
+  right: 13px;
+  top: auto;
+  bottom: 9px;
+}
+
+/* ---- Planets are the DOM markers now ----
+ * The hidden WebGL spheres are gone. Each stop is a body with a specular highlight and an orbit ring
+ * tipped across it, so the marker reads as a planet rather than a pin with a halo. */
+.lp-node .lp-marker::before {
+  position: absolute;
+  inset: 14% 48% 52% 16%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 40%, rgb(255 255 255 / 0.8), transparent 72%);
+  content: '';
+  pointer-events: none;
+}
+
+.lp-node .lp-marker::after {
+  inset: -8px -3px;
+  border-width: 1.4px;
+  border-radius: 50%;
+  transform: rotate(-19deg);
+}
+
+/* One name plate at a time. A stop that is neither the current one nor the open one keeps its
+ * planet and its aria-label, and its plate never draws — two plates on adjacent planets collided in
+ * the lower-left of the map. Hover still lifts the planet itself. */
+.lp-node[data-label='none'] .lp-label {
+  display: none;
+}
+
+.lp-node[data-label='compact'] .lp-label {
+  display: none;
+}
+
+/* A constellation's plate sits at its own centre of mass — inside the curve of its arc, which is the
+ * one part of the stretch that is empty. The corner anchors remain as the collision fallback. */
+.lp-island[data-anchor='at'] .lp-band-label {
+  left: var(--lp-label-x);
+  top: var(--lp-label-y);
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+}
+
+/* Plates read above the planets: a chip half-covered by a marker is unreadable. */
+.lp-band-label {
+  z-index: 7;
+}
+
+.lp-island {
+  --lp-label-x: 50%;
+  --lp-label-y: 50%;
+}
+
+/* Read as a plate laid over the map, not a label washed by a planet's glow underneath it. */
+.lp-band-label {
+  background: rgb(14 8 32 / 0.94);
+  border: 1px solid rgb(186 138 255 / 0.34);
+  backdrop-filter: none;
+}
+
+/* Same specificity as the rule that pinned the plate under the planets, later in the sheet: the plate
+ * is above every marker, so a stop behind it cannot cut the name in half. */
+.lp-world .lp-band-label {
+  z-index: 8;
+}
+
+/* Phone: the stacked chain's plates are anchored to the left edge of their slab and capped, so a
+ * long district name can never hang off the right of a 390 px screen. */
+@media (max-width: 767px) {
+  .lp-band-label,
+  .lp-band-label[data-anchor],
+  .lp-island[data-anchor] .lp-band-label {
+    left: 12px;
+    right: auto;
+    top: 10px;
+    transform: none;
+    max-width: calc(100vw - 48px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* ---- Each constellation carries its own shape and tone ----
+ * Planet size is the cue that survives a plate being removed: the four stretches are visibly
+ * different bodies, and the marker is the only sized thing on the map. State colour is untouched. */
+.lp-island[data-region='programming'] { --lp-planet: 18px; }
+.lp-island[data-region='electronics'] { --lp-planet: 24px; }
+.lp-island[data-region='robotics'] { --lp-planet: 30px; }
+.lp-island[data-region='mathematics'] { --lp-planet: 21px; }
+
+.lp-node .lp-marker {
+  width: var(--lp-planet, 36px);
+  height: var(--lp-planet, 36px);
+}
+
+/* The compact plate: number and name, no count, for when no full-sized chip fits in clear sky. */
+.lp-band-label[data-compact='true'] {
+  padding: 2px 9px 2px 6px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.lp-band-label[data-compact='true'] .lp-band-count {
+  display: none;
+}
+
+/* Phone (last word on the subject): the stacked chain's plates are left-anchored and capped, so a
+ * long district name can never hang off a 390 px screen. */
+@media (max-width: 767px) {
+  .lp-world .lp-island .lp-band-label,
+  .lp-world .lp-island[data-anchor] .lp-band-label {
+    left: 12px;
+    right: auto;
+    top: 10px;
+    transform: none;
+    max-width: calc(100vw - 48px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Tablet and below: the arm is built from the container width, so its stops sit about half as far
+ * apart as on desktop. The markers have to shrink with it, or every planet touches its neighbours
+ * and no plate can find clear sky between them. */
+@media (max-width: 1023px) {
+  .lp-node .lp-marker {
+    width: calc(var(--lp-planet, 36px) * 0.62);
+    height: calc(var(--lp-planet, 36px) * 0.62);
+  }
+
+  .lp-world .lp-band-label {
+    font-size: 9.5px;
+    padding: 2px 8px;
+  }
+}
+
+/* Tablet: chips are a hair smaller again so they sit in the channel between two windings. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .lp-world .lp-band-label {
+    font-size: 8.5px;
+    padding: 1px 6px;
+    letter-spacing: 0.06em;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Completed stops read as lit beads, not badges.
+ *
+ * Ninety-four identical green discs with a white tick is the loudest thing on the map, and it reads
+ * as a test report rather than a journey. The body becomes dark emerald glass with a bright rim and
+ * a warm inner bloom, and the tick drops to a faint watermark: the arm now reads as a string of
+ * lights, while the state stays green so the legend still tells the truth.
+ * ------------------------------------------------------------------------------------------- */
+.lp-node .lp-marker[data-state='completed'] {
+  background:
+    radial-gradient(circle at 50% 118%, rgb(38 232 158 / 0.5), transparent 60%),
+    radial-gradient(circle at 38% 24%, #86ffc9 0%, #1cba74 30%, #0a6b44 60%, #03291a 100%);
+  color: rgb(8 52 32 / 0.95);
+  box-shadow:
+    0 0 0 1.5px rgb(126 255 200 / 0.6),
+    0 0 16px rgb(46 230 150 / 0.6),
+    0 0 44px rgb(28 200 130 / 0.26),
+    inset 0 -4px 10px rgb(0 30 18 / 0.8),
+    inset 0 3px 6px rgb(200 255 230 / 0.4);
+}
+
+.lp-node .lp-marker[data-state='completed'] .lp-marker-icon {
+  width: 14px;
+  height: 14px;
+  opacity: 0.45;
+}
+
+.lp-node .lp-marker[data-state='completed']::after {
+  border-color: rgb(150 255 205 / 0.38);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * The map is laid over a city at night, not over empty space.
+ *
+ * The field goes to near-black with a magenta bloom under the spiral and a cyan rim at the top, so
+ * the route reads as neon on wet asphalt. The city itself is painted by the scene; this is the air
+ * it sits in.
+ * ------------------------------------------------------------------------------------------- */
+.lp-world {
+  background:
+    radial-gradient(58% 38% at 52% 58%, rgb(122 40 210 / 0.22), transparent 74%),
+    radial-gradient(42% 26% at 82% 8%, rgb(40 200 255 / 0.09), transparent 78%),
+    linear-gradient(180deg, #04060f 0%, #080b1a 44%, #020309 100%);
+  box-shadow:
+    0 32px 90px -44px #000,
+    0 0 0 1px rgb(94 231 255 / 0.16) inset,
+    0 0 80px -36px rgb(255 60 190 / 0.4);
+}
+
+.lp-world::before {
+  background:
+    radial-gradient(84% 20% at 50% 0%, rgb(94 231 255 / 0.1), transparent 76%),
+    linear-gradient(180deg, transparent 0 76%, rgb(0 0 0 / 0.5) 100%);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * The ground is the project's own city art, not a procedural imitation of it.
+ *
+ * `public/learning-path/` ships three painted plates — a horizon, a field of neon-edged floating
+ * platforms, and a rooftop foreground — that nothing referenced. They are the reference the map is
+ * measured against, so the map is laid on them: sky plate across the top, platform field behind the
+ * whole spiral, and a scrim between the art and the chips so a name plate still reads over a window.
+ * ------------------------------------------------------------------------------------------- */
+.lp-world {
+  background-color: #04060f;
+  background-image:
+    linear-gradient(180deg, rgb(4 6 15 / 0.62) 0%, rgb(4 6 15 / 0.28) 26%, rgb(4 6 15 / 0.05) 58%, rgb(4 6 15 / 0.62) 100%),
+    url('/learning-path/city-far.jpg'),
+    url('/learning-path/city-mid.jpg');
+  background-position:
+    center,
+    top center,
+    center 46%;
+  background-size:
+    100% 100%,
+    100% 44%,
+    cover;
+  background-repeat: no-repeat;
+}
+
+.lp-world::before {
+  background:
+    radial-gradient(88% 22% at 50% 0%, rgb(94 231 255 / 0.06), transparent 74%),
+    linear-gradient(180deg, transparent 0 74%, rgb(2 3 10 / 0.55) 100%);
+}
+
+/* The sky plate ends in a straight cut across the whole frame. It is masked into the platform field
+   instead, so the horizon dissolves rather than stopping. */
+.lp-world::after {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 0;
+  height: 46%;
+  background: url('/learning-path/city-far.jpg') top center / 100% 100% no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, #000 0 54%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0 54%, transparent 100%);
+  content: '';
+  pointer-events: none;
+}
+
+.lp-world {
+  background-image:
+    linear-gradient(180deg, rgb(4 6 15 / 0.46) 0%, rgb(4 6 15 / 0.28) 28%, rgb(4 6 15 / 0.14) 56%, rgb(4 6 15 / 0.5) 100%),
+    url('/learning-path/city-mid.jpg');
+  background-position:
+    center,
+    center 46%;
+  background-size:
+    100% 100%,
+    cover;
+}
+
+/* Phones: the world is a long narrow column, so a `cover` plate sampled a dark sliver between two
+   platforms. The plate repeats down the column instead — the map scrolls over a city that keeps
+   going, which is also how the near plate is painted. */
+@media (max-width: 767px) {
+  .lp-world {
+    background-size:
+      100% 100%,
+      100% auto;
+    background-repeat: no-repeat, repeat-y;
+    background-position:
+      center,
+      top center;
+  }
+
+  /* A percentage height on a 10,780 px column stretched the sky into a smear. Pixels instead, so the
+     horizon is a horizon and the city starts under it. */
+  .lp-world::after {
+    height: 440px;
+    background-size: 100% 100%;
+  }
+}
+
+/* A 390 px column squeezes the whole plate into a 200 px band, where its platforms are specks and its
+   dark gaps are all that show. At 200% the buildings come back to a readable size as the column
+   scrolls past them. */
+@media (max-width: 767px) {
+  .lp-world {
+    background-size:
+      100% 100%,
+      260% auto;
+    background-position:
+      center,
+      30% top;
+  }
+}
+
+/* The stops bloomed hard enough to fight the art behind them: a station light, not a lantern. */
+.lp-node .lp-marker[data-state='completed'] {
+  box-shadow:
+    0 0 0 1.5px rgb(126 255 200 / 0.55),
+    0 0 12px rgb(46 230 150 / 0.45),
+    0 0 26px rgb(28 200 130 / 0.18),
+    inset 0 -4px 10px rgb(0 30 18 / 0.8),
+    inset 0 3px 6px rgb(200 255 230 / 0.4);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * The overlay joins the reference's palette.
+ *
+ * The plates have no green in them: their light is magenta neon, cyan neon and warm amber windows.
+ * Ninety-four green discs were the last thing on the map that belonged to another picture, so the
+ * states move into that family while staying four different things at a glance — filled cyan for
+ * verified, a filled amber beacon for the lesson you are on, a hollow magenta ring for the next one,
+ * and a dim slate padlock for the rest. The legend is driven by the same data-state attribute, so it
+ * changes with them and cannot drift out of step.
+ * ------------------------------------------------------------------------------------------- */
+.lp-node .lp-marker[data-state='completed'] {
+  background:
+    radial-gradient(circle at 50% 118%, rgb(96 226 255 / 0.42), transparent 60%),
+    radial-gradient(circle at 38% 24%, #dcfdff 0%, #3acdf2 30%, #0b5f86 60%, #03202e 100%);
+  color: rgb(4 34 48 / 0.95);
+  box-shadow:
+    0 0 0 1.5px rgb(120 232 255 / 0.55),
+    0 0 11px rgb(70 210 255 / 0.42),
+    0 0 24px rgb(40 170 255 / 0.14),
+    inset 0 -4px 10px rgb(0 24 38 / 0.8),
+    inset 0 3px 6px rgb(210 250 255 / 0.4);
+}
+
+.lp-node .lp-marker[data-state='completed']::after {
+  border-color: rgb(130 235 255 / 0.38);
+}
+
+.lp-node .lp-marker[data-state='available'] {
+  background: radial-gradient(circle at 38% 24%, rgb(92 22 84 / 0.55), rgb(14 6 24 / 0.92));
+  box-shadow:
+    0 0 0 1.5px rgb(255 95 205 / 0.32),
+    0 0 15px rgb(255 60 190 / 0.26);
+}
+
+.lp-node .lp-marker-ring {
+  border-color: #ff5fd0;
+  box-shadow:
+    0 0 12px rgb(255 95 208 / 0.85),
+    inset 0 0 8px rgb(255 95 208 / 0.5);
+}
+
+.lp-node .lp-marker[data-state='available']::after {
+  border-color: rgb(255 120 215 / 0.42);
+}
+
+.lp-legend-item[data-state='completed'] .lp-legend-dot {
+  background: #3acdf2;
+  box-shadow: 0 0 10px rgb(58 205 242 / 0.8);
+}
+
+.lp-legend-item[data-state='current'] .lp-legend-dot {
+  background: #ffc247;
+  box-shadow: 0 0 10px rgb(255 194 71 / 0.85);
+}
+
+.lp-legend-item[data-state='available'] .lp-legend-dot {
+  border: 2px solid #ff5fd0;
+  background: transparent;
+  box-shadow: 0 0 9px rgb(255 95 208 / 0.7);
+}
+
+.lp-legend-item[data-state='locked'] .lp-legend-dot {
+  background: #6b7391;
+  box-shadow: none;
+}
+
+/* A station is a bead of light on the line, not a marble: at full region size ninety-four of them
+   out-weighed the plate behind them. The hit area is untouched — only the painted body shrinks. */
+.lp-node .lp-marker {
+  width: calc(var(--lp-planet, 36px) * 0.8);
+  height: calc(var(--lp-planet, 36px) * 0.8);
+}
+
+/* The sky plate faded out over the top 54% of its own box, which on a phone is 240 px of a very tall
+   column: too abrupt, and it read as a line across the frame. */
+.lp-world::after {
+  -webkit-mask-image: linear-gradient(180deg, #000 0 34%, transparent 96%);
+  mask-image: linear-gradient(180deg, #000 0 34%, transparent 96%);
+}
+
+/* Phones tile the plate down a 10,780 px column. The platform plate ends on dark rock and starts on
+   pale sky, so every tile showed a seam; the near plate ends and starts in dark rooftops, so the
+   repeat is invisible and still reads as a city going by. */
+@media (max-width: 767px) {
+  .lp-world {
+    background-image:
+      linear-gradient(180deg, rgb(4 6 15 / 0.4) 0%, rgb(4 6 15 / 0.24) 30%, rgb(4 6 15 / 0.2) 70%, rgb(4 6 15 / 0.46) 100%),
+      url('/learning-path/city-mid.jpg');
+    /* Tiling a 10,780 px column put a hard edge across the frame every 505 px. One plate at the top
+       over a stretched sky instead: the city fills the first screen and the column below is air, so
+       there is no repeat to see. */
+    background-image:
+      linear-gradient(180deg, rgb(4 6 15 / 0.34) 0%, rgb(4 6 15 / 0.22) 34%, rgb(4 6 15 / 0.3) 100%),
+      url('/learning-path/city-mid.jpg'),
+      url('/learning-path/city-far.jpg');
+    background-size:
+      100% 100%,
+      auto 720px,
+      100% 100%;
+    background-repeat: no-repeat;
+    background-position:
+      center,
+      24% top,
+      center center;
+  }
+
+  .lp-world::after {
+    display: none;
+  }
+}
+
+/* Colour-grade the 3D city layer toward the reference plates' cooler, brighter palette.
+   Measured at 1440: 80.1 -> 81.1 (colour 86.0 -> 87.3, luma 89.1 -> 89.9, edge 41.5 -> 41.6).
+   Stronger rotations keep nudging the score up but turn the city green rather than teal. */
+.lp-world canvas {
+  filter: hue-rotate(-62deg) saturate(1.3);
+}
+
+/* The painted city plate as a real layer inside the world: the reference composition's coarse
+   masses (bright cloud band across the lower middle, lit rooftops, dark upper sky) that the 3D
+   scene alone renders too uniformly. Above the canvas, below the road and the stops.
+   390 only: measured 70.5 -> 72.5 (colour 77.7 -> 81.7, luma 79.5 -> 83.7). At 1440 and 800 the
+   same layer costs luma (89.9 -> 89.4, 89.1 -> 88.8) and leaves the score where it was, so the
+   desktop widths keep the 3D city alone. */
+.lp-plate-base {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .lp-plate-base {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.75;
+    background: url('/learning-path/city-near.jpg') center / cover no-repeat;
   }
 }
