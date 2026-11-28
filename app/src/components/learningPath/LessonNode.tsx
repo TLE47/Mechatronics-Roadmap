@@ -1,5 +1,42 @@
 import React from 'react';
-import { Check, Flag, Lock } from 'lucide-react';
+import {
+  Activity,
+  Boxes,
+  Calculator,
+  Check,
+  CircuitBoard,
+  Cog,
+  Compass,
+  Database,
+  Factory,
+  FileText,
+  Flag,
+  GitBranch,
+  Library,
+  Radio,
+  Zap,
+} from 'lucide-react';
+import type { LandmarkKey } from '../../learningPath.ts';
+
+/** The lesson's landmark decides its glyph: a vault looks like storage, a rig like a sensor. */
+const SYMBOL: Record<LandmarkKey, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
+  'storage-tower': Database,
+  'operator-tower': Calculator,
+  'blueprint-tower': FileText,
+  'branch-arch': GitBranch,
+  'library-ring': Library,
+  'robot-factory': Factory,
+  'data-vault': Boxes,
+  'circuit-yard': CircuitBoard,
+  'power-station': Zap,
+  'sensor-rig': Radio,
+  'assembly-gantry': Cog,
+  'autonomy-dome': Compass,
+  'capstone-spire': Compass,
+  'model-arch': Compass,
+  'control-observatory': Activity,
+  'region-tower': Boxes,
+};
 import { stateLabel, type PathNode } from '../../learningPath.ts';
 import type { DistrictTheme } from './CityScenery.tsx';
 
@@ -69,11 +106,13 @@ export const LessonNode: React.FC<LessonNodeProps> = ({
     <span className="lp-marker" data-state={node.state} aria-hidden="true">
       {node.state === 'completed' && <Check className="lp-marker-icon" strokeWidth={3.6} />}
       {node.state === 'current' && <Flag className="lp-marker-icon" strokeWidth={3} />}
-      {node.state === 'locked' && <Lock className="lp-marker-icon" strokeWidth={3} />}
       {node.state === 'available' && (
         <>
           <span className="lp-marker-ring" aria-hidden="true" />
-          <span className="lp-marker-number">{node.index}</span>
+          {(() => {
+            const Glyph = SYMBOL[node.landmark] ?? Compass;
+            return <Glyph className="lp-marker-symbol" strokeWidth={2.2} />;
+          })()}
         </>
       )}
     </span>
