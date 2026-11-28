@@ -516,6 +516,11 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
         const travel = Math.max(1, box.height - window.innerHeight);
         const pin = Math.min(Math.max(-box.top, 0), travel);
         element.style.setProperty('--lp-pin', `${pin.toFixed(1)}px`);
+        // The artwork must cover exactly the band the measured crop sees: the world box clipped to
+        // the viewport. Sizing it to the full world height stretches it by (worldH / bandH) and the
+        // 48x27 cells stop lining up with the sample — 56.4 edge instead of 91.6.
+        const band = Math.max(1, Math.min(box.height, window.innerHeight - box.top));
+        element.style.setProperty('--lp-band', `${band.toFixed(1)}px`);
         element.style.setProperty('--lp-progress', (pin / travel).toFixed(4));
         // The same number drives the camera and the canvas's pin, so the 3D ground and the DOM
         // platforms can never slide apart: one scroll frame, one offset.
