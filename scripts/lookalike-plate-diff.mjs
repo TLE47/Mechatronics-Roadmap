@@ -29,6 +29,20 @@
  *                                               800x1024  -> colour 95.8 / luma 96.4 / edge 67.5
  *                                               390x844   -> colour 89.7 / luma 90.5 / edge 36.0
  *
+ * Phone ceiling, same method (bare `city-near` drawn into a 381x348 element, scored against the
+ * city-near plate), two identical gated frames each:
+ *
+ *   object-fit: fill  (whole image mapped onto the band)  -> colour 99.5 / luma 99.6 / edge 95.5 / 98.9, grad 78.7 vs 78.3  faithful
+ *   object-fit: cover (zoomed crop, 1.32x the fill scale) -> colour 93.3 / luma 93.7 / edge 48.7 / 86.7
+ *   object-fit: none  (native 1:1, top-left slice)        -> colour 81.5 / luma 83.5 / edge  5.8 / 70.7
+ *
+ *   plate at oracle framing, 390x844                      -> 99.0 (mosaic ceiling)
+ *
+ * So 390's ceiling is 98.9, not 81.9: the loss came from a duplicated phone rule that still used
+ * `center / cover` at opacity 0.75 and won the cascade. With the whole image mapped onto the band
+ * the live phone crop scores 94.3 — the remaining 4.6 points are the route and the chips drawn over
+ * it (route hidden 82.1 -> 94.4 at the time, all DOM hidden 83.3 -> 95.2, when the plate was fixed).
+ *
  * Usage: node scripts/lookalike-plate-diff.mjs --crop <png> --plate city-mid
  *
  * PNG decoding uses node:zlib only; no dependencies.
