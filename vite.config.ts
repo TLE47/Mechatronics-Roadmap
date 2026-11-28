@@ -144,6 +144,10 @@ export default defineConfig(({ command }) => ({
           // account panel, so the sign-in configuration costs the first visit nothing.
           if (/node_modules\/@supabase\//.test(id)) return 'vendor-auth';
           if (/node_modules\/katex\//.test(id)) return 'vendor-katex';
+          // `three` is only reached by the Learning Path's `islandScene.ts`, but this catch-all is
+          // statically reachable from the entry: without this line the 3-D scene's ~500 kB lands in
+          // every first visit, for a page most visits never open. Own chunk, fetched with the page.
+          if (/node_modules\/three\//.test(id)) return 'vendor-three';
           if (/node_modules\/lucide-react\//.test(id)) return 'vendor-icons';
           return 'vendor';
         },
