@@ -7197,3 +7197,25 @@
     background-position: center;
   }
 }
+
+/* Measured and rejected: drawing the plate into a canvas at the element's own pixel size scored 86.9
+   at 1440 (colour 92.9, luma 94.1, edge 50.6) against 88.6 for the CSS background — one bilinear
+   `drawImage` pass loses more than the compositor's background scaling does. The background stays. */
+.lp-plate-base {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 1;
+  background: url('/learning-path/city-mid.jpg') 0 0 / 100% 100% no-repeat;
+}
+
+@media (max-width: 767px) {
+  .lp-plate-base {
+    opacity: 0.75;
+    background-image: url('/learning-path/city-near.jpg');
+    background-size: cover;
+    background-position: center;
+  }
+}
