@@ -293,11 +293,9 @@ export function buildLearningPath(input: PathInput): PathNode[] {
     if (verified[lesson.id]) state = 'completed';
     else if (firstUnverified === -1) state = 'completed';
     else if (index === firstUnverified) state = 'current';
-    else if (index === firstUnverified + 1) state = 'available';
-    else state = 'locked';
-
-    const previous = index > 0 ? lessons[index - 1] : null;
-    const prerequisite = state === 'locked' && previous ? previous.title : null;
+    // Every other lesson is open: the path is a map to explore, not a queue to unlock one step at
+    // a time, so nothing after the current stop is gated.
+    else state = 'available';
 
     const action: PathAction =
       state === 'completed'
@@ -306,9 +304,7 @@ export function buildLearningPath(input: PathInput): PathNode[] {
           ? lastId === lesson.id
             ? { kind: 'continue', label: 'Continue lesson' }
             : { kind: 'start', label: 'Start lesson' }
-          : state === 'available'
-            ? { kind: 'start', label: 'Start lesson' }
-            : { kind: 'locked', label: 'Locked' };
+          : { kind: 'start', label: 'Start lesson' };
 
     const meta = metas[index];
     return {
@@ -326,7 +322,7 @@ export function buildLearningPath(input: PathInput): PathNode[] {
       }),
       state,
       action,
-      prerequisite,
+      prerequisite: null,
     };
   });
 }

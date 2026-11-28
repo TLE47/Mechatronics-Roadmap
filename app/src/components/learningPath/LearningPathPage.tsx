@@ -648,7 +648,8 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
         <li className="lp-legend-title" aria-hidden="true">
           Reading the city
         </li>
-        {STATES.map((state) => (
+        {/* Nothing is gated any more: every lesson opens from the map, so there is no lock to explain. */}
+        {STATES.filter((state) => state !== 'locked').map((state) => (
           <li key={state} className="lp-legend-item" data-state={state}>
             <span className="lp-legend-dot" aria-hidden="true" />
             <span className="lp-legend-name">{stateLabel(state)}</span>

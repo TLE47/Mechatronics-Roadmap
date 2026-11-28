@@ -6099,7 +6099,8 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 50%;
+  /* A landmark plaque, not a dot: square with a soft corner, so a stop reads as a place on the map. */
+  border-radius: 11px;
   transition:
     transform 0.16s ease,
     box-shadow 0.16s ease;
@@ -6122,6 +6123,7 @@
 .lp-marker[data-state='current'] {
   width: 52px;
   height: 52px;
+  border-radius: 15px;
   background: radial-gradient(circle at 50% 36%, #ffe08a, #ffb020 66%, #d97a06);
   color: #3d2100;
   box-shadow:
@@ -6151,11 +6153,22 @@
 .lp-marker-ring {
   width: 24px;
   height: 24px;
-  border-radius: 50%;
-  border: 3px solid #5ee7ff;
+  border-radius: 7px;
+  border: 2px solid rgb(255 122 214 / 0.75);
   box-shadow:
-    0 0 12px rgb(94 231 255 / 0.9),
-    inset 0 0 8px rgb(94 231 255 / 0.55);
+    0 0 12px rgb(255 92 204 / 0.45),
+    inset 0 0 8px rgb(255 92 204 / 0.3);
+}
+
+/* The stop's number sits in the chip, so a landmark names its own place on the road. */
+.lp-marker-number {
+  position: absolute;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #ffd9f2;
+  text-shadow: 0 1px 3px rgb(20 2 16 / 0.85);
 }
 
 .lp-node:hover .lp-marker {
