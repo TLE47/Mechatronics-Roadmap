@@ -22,6 +22,7 @@ import {
   tierOf,
 } from '../app/src/learningPath.ts';
 import { bandForRows, layoutPath, pathD, pathRows } from '../app/src/learningPathLayout.ts';
+import { buildArchipelago } from '../app/src/learningPathIslands.ts';
 import {
   moduleSubjectOf,
   regionForLesson,
@@ -203,15 +204,17 @@ check('module ids resolve to their own subject and region', () => {
   assert.equal(exercise.districtShort, '05 lab');
 });
 
-check('with no progress: current, available, then locked across all 97', () => {
+// Nothing is gated any more: the map is open, so the only states are the current stop, every other
+// stop as available, and completed once a lesson is verified.
+check('with no progress: current first, every other stop available across all 97', () => {
   const nodes = buildLearningPath({ verified: {} });
-  assert.deepEqual(states(nodes).slice(0, 3), ['current', 'available', 'locked']);
-  assert.ok(states(nodes).slice(3).every((state) => state === 'locked'));
+  assert.deepEqual(states(nodes).slice(0, 3), ['current', 'available', 'available']);
+  assert.ok(states(nodes).every((state) => state !== 'locked'));
   assert.equal(nodes[0].action.label, 'Start lesson');
   assert.equal(nodes[1].action.kind, 'start');
-  assert.equal(nodes[2].action.kind, 'locked');
-  assert.equal(nodes[2].prerequisite, nodes[1].lesson.title);
-  assert.equal(nodes[nodes.length - 1].prerequisite, nodes[nodes.length - 2].lesson.title);
+  assert.equal(nodes[2].action.kind, 'start');
+  assert.equal(nodes[2].prerequisite, null);
+  assert.equal(nodes[nodes.length - 1].prerequisite, null);
   assert.equal(nodes[0].prerequisite, null);
 });
 
@@ -222,7 +225,7 @@ check('progress in the middle of the curriculum moves the window there', () => {
   assert.equal(nodes[49].state, 'completed');
   assert.equal(nodes[50].state, 'current');
   assert.equal(nodes[51].state, 'available');
-  assert.equal(nodes[52].state, 'locked');
+  assert.equal(nodes[52].state, 'available');
   assert.deepEqual(pathSummary(nodes), { done: 50, total: 97 });
   const districts = pathDistricts(nodes);
   assert.equal(districts[0].done, 16, 'the Python district is complete');
@@ -254,13 +257,32 @@ check('an explicit slice still renders in the order it is given', () => {
   assert.deepEqual(states(nodes), ['current', 'available']);
 });
 
-check('the desktop layout is a three-wide serpentine over every row', () => {
+check('the desktop layout is an island chain over every row', () => {
   const points = layoutPath(97, { columns: 3 });
   assert.equal(points.length, 97);
   assert.equal(pathRows(97, 3), 33);
   const near = (actual, expected) => Math.abs(actual - expected) < 1e-9;
-  assert.ok(points.slice(0, 3).every((point, index) => near(point.x, [100 / 6, 50, 500 / 6][index])));
-  assert.ok(points.slice(3, 6).every((point, index) => near(point.x, [500 / 6, 50, 100 / 6][index])));
+  // Each row is a shelf that is narrower than the page and sways off centre, so the road winds
+  // between islands instead of stepping down three columns.
+  assert.ok(
+    points.every((point) => point.x >= 7 && point.x <= 93),
+    'every platform stays inside the island margin'
+  );
+  assert.ok(
+    new Set(points.map((point) => point.x.toFixed(2))).size > 40,
+    'the shelves do not repeat one column triple'
+  );
+  for (let row = 0; row < 33; row += 1) {
+    const shelf = points.filter((point) => point.row === row);
+    assert.ok(
+      shelf.every((point) => point.y >= (row / 33) * 100 && point.y <= ((row + 1) / 33) * 100),
+      `row ${row} keeps its platforms inside its own band`
+    );
+  }
+  // The compact grid is one option away, and it is the arithmetic the old board used.
+  const grid = layoutPath(97, { columns: 3, meander: 0 });
+  assert.ok(grid.slice(0, 3).every((point, index) => near(point.x, [100 / 6, 50, 500 / 6][index])));
+  assert.ok(grid.slice(3, 6).every((point, index) => near(point.x, [500 / 6, 50, 100 / 6][index])));
   assert.ok(points.every((point, index) => index === 0 || point.y >= points[index - 1].y));
   assert.equal(new Set(points.map((point) => point.y)).size, 33, 'one y per row');
   assert.ok(points[3].y > points[2].y, 'the next row starts below the first');
@@ -366,6 +388,132 @@ check('the scroll memory round-trips and survives a blocked store', () => {
     selectedId: 'P.1',
   });
   assert.deepEqual(rememberPath({ y: 5 }, null), { y: 5, selectedId: null });
+});
+
+// --- the diorama -------------------------------------------------------------------------------
+// The page stopped laying the path down as a long scrolling column: it is now one fixed frame of
+// interlocking plateaus with a single road crossing them, and these pin that composition.
+
+check('the galaxy is one continuous arm of four constellation stretches', () => {
+  const nodes = buildLearningPath({ verified: {} });
+  const world = buildArchipelago(pathDistricts(nodes), { width: 1400 });
+
+  // Four constellations, as the curriculum has regions: programming, electronics+cad, robotics,
+  // mathematics. They are stretches of one arm now, not four detached islands.
+  assert.equal(world.islands.length, 4);
+  // The road is a roadtrip now: lanes across the map joined by hairpins, so the frame is as tall as
+  // the number of stops needs and scrolls. Pin the bounds rather than a single laptop height.
+  assert.ok(world.height >= 900, `a roadtrip of 97 stops should outgrow one screen, got ${world.height}`);
+  assert.ok(world.height <= 2600, `frame should stay a map, not a column, got ${world.height}`);
+  assert.equal(world.points.length, nodes.length);
+
+  for (const point of world.points) {
+    assert.ok(point.x >= 0 && point.x <= world.width, 'a stop leaves the frame horizontally');
+    assert.ok(point.y >= 0 && point.y <= world.height, 'a stop leaves the frame vertically');
+  }
+
+  // One arm, evenly walked: consecutive stops sit at comparable spacing, so there is no 300 px warp
+  // lane between constellations and no pile-up inside one.
+  const gaps = [];
+  for (let index = 1; index < world.points.length; index += 1) {
+    const a = world.points[index - 1];
+    const b = world.points[index];
+    gaps.push(Math.hypot(b.x - a.x, b.y - a.y));
+  }
+  const shortest = Math.min(...gaps);
+  const longest = Math.max(...gaps);
+  assert.ok(shortest >= 40, `stops pile up on each other: ${shortest.toFixed(1)} px apart`);
+  // Stops are spaced by arc length along the road, so the chord between two of them is shortest
+  // across a hairpin (the road bulges away from the straight line) and can run past the arc gap.
+  assert.ok(longest <= 175, `the road jumps between stops: ${longest.toFixed(1)} px in one step`);
+
+  // The arm always turns. A long straight run would show up as a window of six stops whose heading
+  // barely changes; a galaxy arm curves through every stretch of itself.
+  let straights = 0;
+  let turned = 0;
+  let previous = null;
+  for (let index = 3; index < world.points.length; index += 3) {
+    const a = world.points[index - 3];
+    const b = world.points[index];
+    const heading = Math.atan2(b.y - a.y, b.x - a.x);
+    if (previous !== null) {
+      let turn = Math.abs(heading - previous);
+      if (turn > Math.PI) turn = Math.PI * 2 - turn;
+      turned += turn;
+      if (turn < 0.02) straights += 1;
+    }
+    previous = heading;
+  }
+  // A roadtrip is straights joined by turns: the lanes are meant to be straight runs, and the
+  // hairpin at each edge has to carry the road onto the next lane. Both must be present.
+  assert.ok(turned > Math.PI * 3, `the route hardly curves: ${turned.toFixed(2)} rad of turning`);
+  assert.ok(straights >= 2, `no straight lane on the route: ${straights} straight windows`);
+});
+
+check('every star sits in its own constellation, once, at its own lesson index', () => {
+  const nodes = buildLearningPath({ verified: {} });
+  const world = buildArchipelago(pathDistricts(nodes), { width: 1400 });
+
+  const seen = new Set();
+  let total = 0;
+  for (const island of world.islands) {
+    for (const point of island.nodes) {
+      total += 1;
+      assert.ok(typeof point.lesson === 'number', 'a plateau node lost its lesson index');
+      assert.ok(!seen.has(point.lesson), `lesson ${point.lesson} appears on two plateaus`);
+      seen.add(point.lesson);
+      assert.ok(point.x >= 0 && point.x <= island.w, `node escapes ${island.key} horizontally`);
+      assert.ok(point.y >= 0 && point.y <= island.h, `node escapes ${island.key} vertically`);
+    }
+  }
+
+  // A region owns stops scattered through the curriculum, so the plateau's own list is not a run:
+  // every lesson must still be placed exactly once, and that is the property the page relies on.
+  assert.equal(total, nodes.length);
+  assert.deepEqual([...seen].sort((a, b) => a - b), nodes.map((_, index) => index));
+});
+
+check('the route is one chain through every constellation, staying inside the frame', () => {
+  const nodes = buildLearningPath({ verified: {} });
+  const world = buildArchipelago(pathDistricts(nodes), { width: 1400 });
+
+  assert.equal(world.points.length, nodes.length);
+  assert.ok(world.road.startsWith('M'), 'the road path is empty');
+
+  for (const point of world.points) {
+    assert.ok(point.x >= 0 && point.x <= world.width, 'the road leaves the frame horizontally');
+    assert.ok(point.y >= 0 && point.y <= world.height, 'the road leaves the frame vertically');
+  }
+
+  // The road walks the plateaus in order, one traversal each — the serpentine the reference draws —
+  // rather than jumping between regions because the curriculum alternates them.
+  let cursor = 0;
+  for (const island of world.islands) {
+    const slice = world.points.slice(cursor, cursor + island.nodes.length);
+    assert.equal(slice.length, island.nodes.length);
+    for (let index = 0; index < slice.length; index += 1) {
+      const point = slice[index];
+      const node = island.nodes[index];
+      assert.ok(Math.abs(point.x - (island.left + node.x)) <= 1.5, 'the road does not pass through its stops');
+      assert.ok(Math.abs(point.y - (island.top + node.y)) <= 1.5, 'the road does not pass through its stops');
+    }
+    cursor += island.nodes.length;
+  }
+});
+
+check('phones get the stacked chain instead of the galaxy', () => {
+  const nodes = buildLearningPath({ verified: {} });
+  const world = buildArchipelago(pathDistricts(nodes), { width: 390, compact: true });
+
+  assert.equal(world.islands.length, pathDistricts(nodes).length);
+  assert.ok(world.height > 4000, 'the stacked chain should scroll');
+  assert.equal(world.points.length, nodes.length);
+  for (let index = 1; index < world.islands.length; index += 1) {
+    assert.ok(
+      world.islands[index].top >= world.islands[index - 1].top + world.islands[index - 1].h - 1,
+      'stacked islands overlap'
+    );
+  }
 });
 
 console.log(`\nlearning path: ${passed} passed, ${failed} failed`);
