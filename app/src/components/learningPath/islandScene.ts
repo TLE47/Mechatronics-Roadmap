@@ -237,7 +237,13 @@ export class IslandScene {
   private height = 1;
   private pageY = 0;
 
-  constructor(canvas: HTMLCanvasElement, world: StageWorld) {
+  /**
+   * `mode = 'route'` builds only the road (and its travellers): the same routePath, the same dash
+   * tuples, the same widths and colours, on a transparent canvas. The page stacks that canvas above
+   * the painted plate so the artwork can sit at full opacity *behind* the route, which one canvas
+   * could never do — the city and the road shared a single surface.
+   */
+  constructor(canvas: HTMLCanvasElement, world: StageWorld, mode: 'full' | 'route' = 'full') {
     this.world = world;
     this.light = Math.min(1, Math.max(0.3, world.width / 1440));
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -249,9 +255,11 @@ export class IslandScene {
     this.root.scale.y = 1 / STAGE_SQUASH;
     this.scene.add(this.root);
 
-    this.buildSky();
-    this.buildCore();
-    this.buildSectors();
+    if (mode === 'full') {
+      this.buildSky();
+      this.buildCore();
+      this.buildSectors();
+    }
     this.buildRoute();
     this.buildComets();
 

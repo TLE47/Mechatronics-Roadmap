@@ -143,7 +143,9 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   // built here rather than at import time: if construction throws, the page keeps its CSS islands and
   // every platform, label and test id behaves exactly as before.
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const routeRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<IslandScene | null>(null);
+  const routeSceneRef = useRef<IslandScene | null>(null);
   const [stage3d, setStage3d] = useState(false);
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -162,15 +164,36 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
       return;
     }
     sceneRef.current = scene;
+    // The road gets its own surface above the artwork; it is the same scene code in route mode.
+    let routeScene: IslandScene | null = null;
+    if (routeRef.current) {
+      try {
+        routeScene = new IslandScene(routeRef.current, {
+          width: world.width,
+          height: world.height,
+          islands: world.islands,
+          points: world.points,
+        }, 'route');
+        routeSceneRef.current = routeScene;
+      } catch {
+        routeScene = null;
+      }
+    }
     setStage3d(true);
-    const resize = () => scene.resize(host.clientWidth, Math.max(320, window.innerHeight));
+    const resize = () => {
+      scene.resize(host.clientWidth, Math.max(320, window.innerHeight));
+      routeScene?.resize(host.clientWidth, Math.max(320, window.innerHeight));
+    };
     resize();
     scene.start();
+    routeScene?.start();
     window.addEventListener('resize', resize);
     return () => {
       window.removeEventListener('resize', resize);
       scene.dispose();
+      routeScene?.dispose();
       sceneRef.current = null;
+      routeSceneRef.current = null;
       setStage3d(false);
     };
   }, [world]);
@@ -497,6 +520,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
         // The same number drives the camera and the canvas's pin, so the 3D ground and the DOM
         // platforms can never slide apart: one scroll frame, one offset.
         sceneRef.current?.setScroll(pin);
+        routeSceneRef.current?.setScroll(pin);
       }
       let next = 0;
       world.islands.forEach((island, index) => {
@@ -746,6 +770,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
         <canvas ref={canvasRef} className="lp-stage3d" aria-hidden="true" />
         <PathBackdrop />
         <span className="lp-plate-base" aria-hidden="true" />
+        <canvas ref={routeRef} className="lp-stage3d lp-stage-route" aria-hidden="true" />
 
         <svg
           className="lp-road"
