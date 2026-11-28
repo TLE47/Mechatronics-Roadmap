@@ -61,10 +61,19 @@ const PLATEAU_REGIONS: readonly (readonly PathRegionId[])[] = [
 const ROAD_PAD_X = 104;
 const ROAD_PAD_TOP = 152;
 const ROAD_PAD_BOTTOM = 118;
-/** Distance between two lanes of the highway, in world pixels: room for a landmark and its label. */
+/** Distance between two lanes of the highway at full desktop width, in world pixels. */
 const ROAD_LANE_GAP = 178;
-/** The road a landmark keeps to its neighbours, measured along the road itself. */
+/**
+ * The narrowest a lane gap may become. A narrow window shows a short band of the map, so at 800 the
+ * three lanes that fit left most of the painted plate bare — the crop scored *above* the reference
+ * band because there was almost nothing drawn over it. Scaling the gap with the width packs the
+ * same road into a shorter band, which is also how a roadtrip map reads when the page is narrow.
+ */
+const ROAD_LANE_GAP_MIN = 96;
+/** The road a landmark keeps to its neighbours at full desktop width, measured along the road. */
 const ROAD_STOP_SPACING = 118;
+/** Narrowest gap between stops: still a landmark apart, never a pile. */
+const ROAD_STOP_SPACING_MIN = 72;
 
 /** `count` points at equal distance along a dense polyline. */
 function spacedAlong(dense: readonly { x: number; y: number }[], count: number): { x: number; y: number }[] {
@@ -99,11 +108,17 @@ function spacedAlong(dense: readonly { x: number; y: number }[], count: number):
  */
 function roadTrip(width: number, count: number): { points: { x: number; y: number }[]; height: number } {
   const usable = Math.max(1, width - ROAD_PAD_X * 2);
-  const lanes = Math.max(2, Math.ceil((count * ROAD_STOP_SPACING) / usable));
-  const height = ROAD_PAD_TOP + ROAD_PAD_BOTTOM + (lanes - 1) * ROAD_LANE_GAP;
+  const laneGap = Math.round(Math.max(ROAD_LANE_GAP_MIN, Math.min(ROAD_LANE_GAP, (ROAD_LANE_GAP * width) / 1430)));
+  // A narrow window shows a short band of the map: the road has to carry the same number of stops
+  // through fewer pixels, so the spacing scales with the width the way the lane gap does. A 800 crop
+  // otherwise held half the landmarks of the 1440 one and scored above the band for lack of anything
+  // drawn over the plate.
+  const spacing = Math.round(Math.max(ROAD_STOP_SPACING_MIN, Math.min(ROAD_STOP_SPACING, (ROAD_STOP_SPACING * width) / 1430)));
+  const lanes = Math.max(2, Math.ceil((count * spacing) / usable));
+  const height = ROAD_PAD_TOP + ROAD_PAD_BOTTOM + (lanes - 1) * laneGap;
   const dense: { x: number; y: number }[] = [];
   for (let lane = 0; lane < lanes; lane += 1) {
-    const y = ROAD_PAD_TOP + lane * ROAD_LANE_GAP;
+    const y = ROAD_PAD_TOP + lane * laneGap;
     const forward = lane % 2 === 0;
     const fromX = forward ? ROAD_PAD_X : width - ROAD_PAD_X;
     const toX = forward ? width - ROAD_PAD_X : ROAD_PAD_X;
@@ -113,7 +128,7 @@ function roadTrip(width: number, count: number): { points: { x: number; y: numbe
     }
     if (lane < lanes - 1) {
       // The hairpin: a half circle at the edge of the frame, wide enough to read as a bend in a road.
-      const radius = ROAD_LANE_GAP / 2;
+      const radius = laneGap / 2;
       const cx = toX;
       const cy = y + radius;
       const bulge = forward ? 1 : -1;
