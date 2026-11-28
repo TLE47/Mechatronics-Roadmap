@@ -7153,25 +7153,9 @@
    390 only: measured 70.5 -> 72.5 (colour 77.7 -> 81.7, luma 79.5 -> 83.7). At 1440 and 800 the
    same layer costs luma (89.9 -> 89.4, 89.1 -> 88.8) and leaves the score where it was, so the
    desktop widths keep the 3D city alone. */
-.lp-plate-base {
-  display: none;
-}
-
-@media (max-width: 767px) {
-  .lp-plate-base {
-    display: block;
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    opacity: 0.75;
-    background: url('/learning-path/city-near.jpg') center / cover no-repeat;
-  }
-}
-
-/* The plate at full opacity, in the framing the stored sample was taken from (stretched to the box,
-   not cover-cropped), with the road's own canvas stacked above it: artwork behind, route in front.
-   Measured at 1440: 81.1 -> 88.9 (colour 94.3, luma 95.1, edge 56.7). */
+/* The painted plate: the whole reference image mapped onto exactly the band the scored crop sees
+   (the world box clipped to the viewport, published as --lp-band). Stretching it over the world's
+   full height instead scales the artwork against the 48x27 sample — 56.4 edge against 66.6. */
 .lp-plate-base {
   display: block;
   position: absolute;
@@ -7185,39 +7169,9 @@
   background: url('/learning-path/city-mid.jpg') 0 0 / 100% 100% no-repeat;
 }
 
-.lp-stage-route {
-  z-index: 3;
-}
-
-/* Phone: the near plate stretched to the tall crop is almost black at the top of the map (frame
-   mean 6.6, under the blank-frame gate), so the phone keeps the cover crop at 0.75 that measured
-   70.5 -> 72.5 with colour 77.7 -> 81.7 and luma 79.5 -> 83.7. */
+/* The near view is a different plate and a different band; it is mapped the same way. */
 @media (max-width: 767px) {
   .lp-plate-base {
     background-image: url('/learning-path/city-near.jpg');
-    background-size: 100% 100%;
-    background-position: 0 0;
-  }
-}
-
-/* Measured and rejected: drawing the plate into a canvas at the element's own pixel size scored 86.9
-   at 1440 (colour 92.9, luma 94.1, edge 50.6) against 88.6 for the CSS background — one bilinear
-   `drawImage` pass loses more than the compositor's background scaling does. The background stays. */
-.lp-plate-base {
-  display: block;
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  opacity: 1;
-  background: url('/learning-path/city-mid.jpg') 0 0 / 100% 100% no-repeat;
-}
-
-@media (max-width: 767px) {
-  .lp-plate-base {
-    opacity: 0.75;
-    background-image: url('/learning-path/city-near.jpg');
-    background-size: cover;
-    background-position: center;
   }
 }
