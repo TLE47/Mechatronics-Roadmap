@@ -10,6 +10,7 @@ import {
 import {
   buildLearningPath,
   pathDistricts,
+  pathPages,
   pathSummary,
   stateLabel,
   type PathDistrict,
@@ -24,6 +25,7 @@ import { useMediaQuery } from '../../useMediaQuery.ts';
 import { Sheet } from '../Sheet';
 import { districtTheme } from './CityScenery.tsx';
 import { LessonNode } from './LessonNode.tsx';
+import { paintPlate } from './paintedPlate.ts';
 
 /**
  * Keep a stop's label inside the frame without moving the stop.
@@ -82,8 +84,6 @@ const STATES: PathState[] = ['completed', 'current', 'available', 'locked'];
  * lays its own image under its own stops, so a track reads as its own place on the map instead of
  * every chip standing on the same picture.
  */
-const TRACK_PLATES = ['city-mid.jpg', 'roof-a.jpg', 'roof-b.jpg', 'city-near.jpg'] as const;
-
 const STATE_NOTE: Record<PathState, string> = {
   completed: 'verified',
   current: 'the next one to earn',
@@ -121,6 +121,23 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
     [verified, lastLessonId]
   );
   const districts = useMemo(() => pathDistricts(nodes), [nodes]);
+  // One page at a time: the composition carries at most thirty chips, so the road has room in the
+  // image. Pages are balanced by the splitter; `pathPages` is pinned by the suite.
+  const pages = useMemo(() => pathPages(districts), [districts]);
+  const [pageIndex, setPageIndex] = useState(() => {
+    // Deep link: `?part=2` opens the second map image, so a page can be shared or captured.
+    try {
+      const part = Number(new URLSearchParams(window.location.search).get('part'));
+      return Number.isFinite(part) && part >= 1 ? part - 1 : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const page = pages[Math.min(pageIndex, Math.max(0, pages.length - 1))] ?? null;
+  const pageDistricts = page?.districts ?? districts;
+  const districtOffset = pages
+    .slice(0, Math.min(pageIndex, pages.length))
+    .reduce((sum, part) => sum + part.districts.length, 0);
   const summary = pathSummary(nodes);
   const percent = summary.total === 0 ? 0 : Math.round((summary.done / summary.total) * 100);
   const districtsDone = districts.filter((district) => district.done === district.count).length;
@@ -130,6 +147,13 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   // the platforms and landmarks are pixels, so an island cannot be a percentage of anything.
   const worldRef = useRef<HTMLDivElement | null>(null);
   const [worldWidth, setWorldWidth] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(0);
+  useEffect(() => {
+    const update = () => setViewportHeight(window.innerHeight);
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
   useEffect(() => {
     const element = worldRef.current;
     if (!element) return;
@@ -142,9 +166,62 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   }, []);
 
   const world = useMemo(
-    () => buildArchipelago(districts, { width: worldWidth || 1200, compact: phone }),
-    [districts, worldWidth, phone]
+    () =>
+      buildArchipelago(pageDistricts, {
+        // The phone map is built wide and then shown through a single camera zoom: a 390px world
+        // can only ever show one column of city, so the band has to exist before it is framed.
+        width: phone ? 1200 : worldWidth || 1200,
+        compact: phone,
+        // A phone part is a trail, not one screen: the world is 120 + 140 + 242 x (stops - 1) px
+        // tall, so a 784 px band holds ten plaques at the 0.325 camera. This floor only keeps a
+        // very short part a full band tall; the plate draws the frozen strip as its first band.
+        minHeight: phone ? 2412 : viewportHeight,
+      }),
+    [pageDistricts, worldWidth, phone, viewportHeight]
   );
+  const camera = phone && world.width > 0 ? 390 / world.width : 1;
+
+  // The phone trail names every stop: the compact plate sits beside its plaque, and the side
+  // alternates down the map so the names weave with the road instead of stacking on one edge.
+  const labelSides = useMemo(() => {
+    const sides = new Map<number, 'left' | 'right'>();
+    if (!phone) return sides;
+    let index = 0;
+    for (const island of world.islands) {
+      for (const point of island.nodes) {
+        sides.set(point.lesson, index % 2 === 0 ? 'left' : 'right');
+        index += 1;
+      }
+    }
+    return sides;
+  }, [world, phone]);
+
+  // The plate is redrawn per layout with the road painted into the image itself: the artwork at the
+  // visible band, then the world's own polyline stroked in the plate's palette. One image, sized to
+  // the world, so the painted road and the dashes are the same line at every width and scroll.
+  const [plateArt, setPlateArt] = useState<string | null>(null);
+  useEffect(() => {
+    const host = worldRef.current;
+    if (!host) return;
+    let cancelled = false;
+    const box = host.getBoundingClientRect();
+    const band = Math.max(1, Math.min(box.height, window.innerHeight - box.top));
+    let objectUrl: string | null = null;
+    void paintPlate({
+      world,
+      band,
+      compact: phone,
+      scale: Math.max(1, world.width / Math.max(1, host.clientWidth)),
+    }).then((blob) => {
+      if (!blob || cancelled) return;
+      objectUrl = URL.createObjectURL(blob);
+      setPlateArt(objectUrl);
+    });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [world, phone]);
 
   // The 3D ground. `three` is a large dependency and a WebGL context can fail, so the scene is
   // built here rather than at import time: if construction throws, the page keeps its CSS islands and
@@ -441,7 +518,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   const [activeDistrict, setActiveDistrict] = useState(0);
   const [allDistricts, setAllDistricts] = useState(false);
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
-  const active = districts[Math.min(activeDistrict, districts.length - 1)] ?? null;
+  const active = pageDistricts[Math.min(activeDistrict, pageDistricts.length - 1)] ?? null;
 
   // A lesson started from the path unmounts it. Put the learner back where they were when they
   // come back: the offset is read once, after the world has been laid out.
@@ -542,7 +619,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
       // The last island cannot reach the sticky strip: the document ends beneath it. At the
       // bottom of the page the final district is the one on screen, by definition.
       if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 8) {
-        next = Math.max(0, districts.length - 1);
+        next = Math.max(0, pageDistricts.length - 1);
       }
       setActiveDistrict((prev) => (prev === next ? prev : next));
     };
@@ -557,7 +634,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };
-  }, [world, districts.length, phone]);
+  }, [world, pageDistricts.length, phone]);
 
   const select = (node: PathNode) => {
     setSelectedId(node.lesson.id);
@@ -587,8 +664,25 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   };
 
   const stepDistrict = (delta: number) => {
-    const next = districts[Math.max(0, Math.min(districts.length - 1, activeDistrict + delta))];
+    const index = activeDistrict + delta;
+    if (index < 0) {
+      goPage(pageIndex - 1);
+      return;
+    }
+    if (index >= pageDistricts.length) {
+      goPage(pageIndex + 1);
+      return;
+    }
+    const next = pageDistricts[index];
     if (next && next !== active) jumpTo(next);
+  };
+
+  const goPage = (next: number) => {
+    if (next < 0 || next >= pages.length) return;
+    setPageIndex(next);
+    setActiveDistrict(0);
+    setAllDistricts(false);
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
 
   return (
@@ -676,7 +770,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
             <p className="lp-map-eyebrow">Course map</p>
             <div className="lp-map-current" aria-live="polite">
               <span className="lp-map-index">
-                {String(activeDistrict + 1).padStart(2, '0')}
+                {String(districtOffset + activeDistrict + 1).padStart(2, '0')}
               </span>
               <span className="lp-map-title">{active?.label ?? 'The city'}</span>
               {active && (
@@ -684,6 +778,9 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
                   {active.done}/{active.count} verified
                 </span>
               )}
+              <span className="lp-pager-count" aria-live="polite">
+                Part {pageIndex + 1}/{Math.max(1, pages.length)}
+              </span>
             </div>
           </div>
           <div className="lp-map-actions">
@@ -691,7 +788,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
               type="button"
               className="lp-map-step"
               onClick={() => stepDistrict(-1)}
-              disabled={activeDistrict <= 0}
+              disabled={pageIndex <= 0 && activeDistrict <= 0}
               aria-label="Previous district"
             >
               <ChevronLeft aria-hidden="true" />
@@ -702,14 +799,14 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
                 aria-label="Jump to district"
                 value={activeDistrict}
                 onChange={(event) => {
-                  const next = districts[Number(event.target.value)];
+                  const next = pageDistricts[Number(event.target.value)];
                   if (next) jumpTo(next);
                 }}
               >
-                {districts.map((district, index) => (
+                {pageDistricts.map((district, index) => (
                   <option key={`${district.key}-${index}`} value={index}>
-                    {String(index + 1).padStart(2, '0')} · {district.label} ({district.done}/
-                    {district.count})
+                    {String(districtOffset + index + 1).padStart(2, '0')} · {district.label} (
+                    {district.done}/{district.count})
                   </option>
                 ))}
               </select>
@@ -718,7 +815,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
               type="button"
               className="lp-map-step"
               onClick={() => stepDistrict(1)}
-              disabled={activeDistrict >= districts.length - 1}
+              disabled={pageIndex >= pages.length - 1 && activeDistrict >= pageDistricts.length - 1}
               aria-label="Next district"
             >
               <ChevronRight aria-hidden="true" />
@@ -740,7 +837,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
           </div>
         </div>
         <div className="lp-districts-track" id="lp-districts-track" ref={navRef}>
-          {districts.map((district, index) => (
+          {pageDistricts.map((district, index) => (
             <button
               key={`${district.key}-${index}`}
               type="button"
@@ -778,27 +875,21 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
         className="lp-world"
         data-testid="lp-world"
         data-stage={stage3d ? '3d' : '2d'}
-        style={{ height: `${world.height}px` }}
+        style={
+          phone
+            ? { width: `${world.width}px`, height: `${world.height}px`, zoom: camera }
+            : { height: `${world.height}px` }
+        }
       >
         <canvas ref={canvasRef} className="lp-stage3d" aria-hidden="true" />
         <PathBackdrop />
-        <span className="lp-plate-base" aria-hidden="true" />
+        {plateArt ? (
+          <img className="lp-plate-drawn" src={plateArt} alt="" aria-hidden="true" />
+        ) : (
+          <span className="lp-plate-base" aria-hidden="true" />
+        )}
         {/* One painting per track, laid over the ground plate and under the road, so each stretch of
             the map has its own ground and no single picture carries every stop. */}
-        {world.islands.map((island) => (
-          <span
-            key={`plate-${island.key}-${island.index}`}
-            className="lp-track-plate"
-            aria-hidden="true"
-            style={{
-              left: `${island.left}px`,
-              top: `${island.top}px`,
-              width: `${island.w}px`,
-              height: `${island.h}px`,
-              backgroundImage: `url('/learning-path/${TRACK_PLATES[island.index % TRACK_PLATES.length]}')`,
-            }}
-          />
-        ))}
         <canvas ref={routeRef} className="lp-stage3d lp-stage-route" aria-hidden="true" />
 
         <svg
@@ -864,6 +955,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
                   y={point.y}
                   selected={selectedId === node.lesson.id}
                   labelShift={clampLabelShift(island.left + point.x + 22, world.width)}
+                  labelSide={phone ? labelSides.get(point.lesson) : undefined}
                   hideLabel={selectedId !== null && selectedId !== node.lesson.id}
                   onSelect={select}
                   registerButton={(lessonId, element) => {

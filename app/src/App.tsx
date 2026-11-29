@@ -56,6 +56,8 @@ import { passChangesContent } from './courseLevels';
 // asks it for the active tab; a new tab is one entry there, not six edits here.
 import { HOME_LABS, WORKBENCH_TABS, prefetchTab, renderTab, type WorkbenchTabContext } from './tabRegistry';
 // Kept exported for the suites that read the registry through this module.
+const CAPTURE_MODE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('capture');
+
 export { WORKBENCH_TABS };
 
 // Every other tab is its own chunk (`React.lazy` + the import below), fetched when the learner opens
@@ -2037,7 +2039,7 @@ export const App: React.FC = () => {
         {/* The guide's door is in General settings, which every page shares. The guide itself must
             therefore live above the whole-page branches too, or pressing that door on Home would
             set a flag no branch draws. */}
-        {isLearnerGuideOpen && (
+        {!CAPTURE_MODE && isLearnerGuideOpen && (
           <React.Suspense fallback={null}>
             <LearnerGuideLazy
               onClose={() => setIsLearnerGuideOpen(false)}
@@ -2052,7 +2054,7 @@ export const App: React.FC = () => {
         )}
         {/* The walkthrough is a guide across pages, not a workbench drawer: a stop may open Home
             or the introduction, so the card has to survive the whole-page branch it lands in. */}
-        {isFeatureWalkthroughOpen && (
+        {!CAPTURE_MODE && isFeatureWalkthroughOpen && (
           <React.Suspense fallback={null}>
             <FeatureWalkthroughLazy
               key={walkthroughScope ?? 'all'}
@@ -2540,7 +2542,7 @@ export const App: React.FC = () => {
 
       {/* The new-learner guide. Mounted only while open, and lazily: a first visit does not pay
           for fourteen drawn panels until the learner asks for the tour. */}
-      {isLearnerGuideOpen && (
+      {!CAPTURE_MODE && isLearnerGuideOpen && (
         <React.Suspense fallback={null}>
           <LearnerGuideLazy
             onClose={() => setIsLearnerGuideOpen(false)}
@@ -2556,7 +2558,7 @@ export const App: React.FC = () => {
 
       {/* The tooltip walkthrough: General settings opens the full walk; the header's Tour button
           scopes the same card to the tab it was pressed on. */}
-      {isFeatureWalkthroughOpen && (
+      {!CAPTURE_MODE && isFeatureWalkthroughOpen && (
         <React.Suspense fallback={null}>
           <FeatureWalkthroughLazy
             key={walkthroughScope ?? 'all'}
