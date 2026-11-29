@@ -136,7 +136,18 @@ async function main() {
       parts.every((part) => part.length > 0 && part.length <= 30),
       'every image carries between one and thirty stops'
     );
-    assert.deepEqual(parts.flat(), IDS, 'the images together keep the registry order exactly');
+    // The images are the registry, each stop on exactly one of them. Their concatenation is not the
+    // registry order (a page lays its own bands out and a track can continue onto the next image),
+    // so completeness is proved as a set, and the first and last stops pin the ends.
+    const joined = parts.flat();
+    assert.equal(new Set(joined).size, IDS.length, 'no lesson is drawn twice across the images');
+    assert.deepEqual(
+      [...joined].sort((a, b) => IDS.indexOf(a) - IDS.indexOf(b)),
+      IDS,
+      'the images together are the whole registry'
+    );
+    assert.equal(parts[0][0], IDS[0], 'the first image opens on the first lesson');
+    assert.equal(joined[joined.length - 1], LAST, 'the last image ends on the capstone');
     await page.goto(`${baseUrl}?view=lessons`, { waitUntil: 'domcontentloaded' });
     await waitForPath(page);
     assert.equal(await nodes.count(), parts[0].length, 'the first image draws its own stops');

@@ -1,4 +1,8 @@
-const CAPTURE_MODE = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("capture");
+// Browser-only: the server render has a `window` shim with no `location`.
+const CAPTURE_MODE =
+  typeof window !== "undefined" && window.location
+    ? new URLSearchParams(window.location.search).has("capture")
+    : false;
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Check, ChevronLeft, ChevronRight, Compass, RotateCcw, Trophy, X } from 'lucide-react';

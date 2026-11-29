@@ -56,7 +56,12 @@ import { passChangesContent } from './courseLevels';
 // asks it for the active tab; a new tab is one entry there, not six edits here.
 import { HOME_LABS, WORKBENCH_TABS, prefetchTab, renderTab, type WorkbenchTabContext } from './tabRegistry';
 // Kept exported for the suites that read the registry through this module.
-const CAPTURE_MODE = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('capture');
+// A capture is a browser-only idea: the server render has a `window` shim with no `location`, and
+// reading through it took the whole app down in the SSR smoke.
+const CAPTURE_MODE =
+  typeof window !== 'undefined' && window.location
+    ? new URLSearchParams(window.location.search).has('capture')
+    : false;
 
 export { WORKBENCH_TABS };
 
