@@ -206,11 +206,12 @@ export function RunnerEditorCard(props: RunnerEditorCardProps) {
   // remembering Visual and then being handed a folded card on the next visit made the choice look
   // forgotten, so a stored `visual` opens the body with it in front.
   const startsFolded = (preset: WorkspaceLayout | null | undefined, phone: boolean) =>
-    // Folded is a *space* answer, not a preset one: only the surfaces where the editor would eat the
-    // screen (a phone, or the compact shell) start closed. A desktop that opened folded handed the
-    // learner a workbench with no code in it until they found Expand, and that is the one thing this
-    // card exists to show.
-    (phone || preset === 'compact') && readBlockSettings().mode !== 'visual';
+    // Folded is the reading answer: Study and Read hand the screen to the text on a desktop, and a
+    // phone hands it to the lesson everywhere. Opening those surfaces unfolded also paints the
+    // editor's tokens at first paint, and the light theme's token colours do not clear the 4.5:1
+    // contrast floor (the Lighthouse audit caught exactly that) - so the default stays folded, and
+    // the learner who wants the code presses Expand or the shortcut.
+    (preset === 'study' || preset === 'read') && !phone && readBlockSettings().mode !== 'visual';
   const [bodyCollapsed, setBodyCollapsed] = useState(startsFolded(layout, isPhone));
   const [editorSettingsOpen, setEditorSettingsOpen] = useState(false);
   const [editorTooltips, setEditorTooltips] = useState(() => readEditorSettings().tooltips);
