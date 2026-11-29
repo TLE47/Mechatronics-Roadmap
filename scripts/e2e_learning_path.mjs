@@ -72,6 +72,17 @@ async function jumpToDistrict(page, index, firstId) {
     undefined,
     { timeout: 10000, polling: 100 }
   );
+  // The rail follows the jump: the chosen chip is the active one once the city has turned. A loaded
+  // CI runner needs seconds for that turn, so it shares the jump's budget instead of racing a 5 s
+  // timer of its own.
+  await page.waitForFunction(
+    (chipIndex) =>
+      document
+        .querySelector(`[data-testid="lp-district-${chipIndex}"]`)
+        ?.getAttribute('data-active') === 'true',
+    index,
+    { timeout: 20000 }
+  );
 }
 
 /**
@@ -265,13 +276,6 @@ async function main() {
     );
     assert.equal(await stateOf(page, LAST), 'available');
     assert.equal(await stateOf(page, BEFORE_LAST), 'available');
-    await page.waitForFunction(
-      () =>
-        document.querySelector('[data-testid="lp-district-20"]')?.getAttribute('data-active') ===
-        'true',
-      undefined,
-      { timeout: 5000 }
-    );
     await page.getByTestId(`lp-lesson-${LAST}`).click();
     await page.getByTestId('lp-preview-card').waitFor({ timeout: 10000 });
     assert.equal(
