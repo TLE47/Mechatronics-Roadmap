@@ -44,22 +44,52 @@ async function stateOf(page, id) {
   return page.getByTestId(`lp-lesson-${id}`).getAttribute('data-state');
 }
 
-/** Scroll the city to a district through the map, and wait until its first platform is in view. */
-async function jumpToDistrict(page, index, firstId) {
-  await page.getByTestId(`lp-district-${index}`).click();
-  await page.waitForFunction(
-    (id) => {
-      const node = document.querySelector(`[data-testid="lp-lesson-${id}"]`);
-      if (!node) return false;
-      const rect = node.getBoundingClientRect();
-      // The map promises the district's first platform is *in view*, not that it rides high: a short
-      // image (the capstone's is 24 stops) can leave it near the fold on either surface, so the rule
-      // is the one both widths keep - the whole platform inside the viewport.
-      return rect.top >= 0 && rect.bottom <= window.innerHeight;
+/** What a jump was looking at when it gave up, so a red run names the geometry, not just a timer. */
+async function jumpState(page, id, index) {
+  return page.evaluate(
+    ({ lessonId, chipIndex }) => {
+      const node = document.querySelector(`[data-testid="lp-lesson-${lessonId}"]`);
+      const rect = node?.getBoundingClientRect();
+      const chip = document.querySelector(`[data-testid="lp-district-${chipIndex}"]`);
+      return {
+        present: Boolean(node),
+        top: rect ? Math.round(rect.top) : null,
+        bottom: rect ? Math.round(rect.bottom) : null,
+        inner: window.innerHeight,
+        scrollY: Math.round(window.scrollY),
+        pager: document.querySelector('.lp-pager-count')?.textContent?.trim() ?? null,
+        chipActive: chip?.getAttribute('data-active') ?? null,
+        active: [...document.querySelectorAll('[data-testid^="lp-district-"][data-active="true"]')].map(
+          (item) => item.getAttribute('data-testid').replace('lp-district-', '')
+        ),
+      };
     },
-    firstId,
-    { timeout: 20000 }
+    { lessonId: id, chipIndex: index }
   );
+}
+
+/** Scroll the city to a district through the map, and wait until its first platform is in view. */
+async function jumpToDistrict(page, index, firstId, label = `district ${index}`) {
+  await page.getByTestId(`lp-district-${index}`).click();
+  try {
+    await page.waitForFunction(
+      (id) => {
+        const node = document.querySelector(`[data-testid="lp-lesson-${id}"]`);
+        if (!node) return false;
+        const rect = node.getBoundingClientRect();
+        // The map promises the district's first platform is *in view*, not that it rides high: a
+        // short image (the capstone's is 24 stops) can leave it near the fold on either surface, so
+        // the rule is the one both widths keep - the whole platform inside the viewport.
+        return rect.top >= 0 && rect.bottom <= window.innerHeight;
+      },
+      firstId,
+      { timeout: 20000 }
+    );
+  } catch {
+    throw new Error(
+      `${label}: ${firstId} never came into view - ${JSON.stringify(await jumpState(page, firstId, index))}`
+    );
+  }
   // Let the smooth scroll finish before the map's active-chip assertion reads its state.
   await page.waitForFunction(
     () =>
@@ -75,14 +105,20 @@ async function jumpToDistrict(page, index, firstId) {
   // The rail follows the jump: the chosen chip is the active one once the city has turned. A loaded
   // CI runner needs seconds for that turn, so it shares the jump's budget instead of racing a 5 s
   // timer of its own.
-  await page.waitForFunction(
-    (chipIndex) =>
-      document
-        .querySelector(`[data-testid="lp-district-${chipIndex}"]`)
-        ?.getAttribute('data-active') === 'true',
-    index,
-    { timeout: 20000 }
-  );
+  try {
+    await page.waitForFunction(
+      (chipIndex) =>
+        document
+          .querySelector(`[data-testid="lp-district-${chipIndex}"]`)
+          ?.getAttribute('data-active') === 'true',
+      index,
+      { timeout: 20000 }
+    );
+  } catch {
+    throw new Error(
+      `${label}: the rail never marked chip ${index} active - ${JSON.stringify(await jumpState(page, firstId, index))}`
+    );
+  }
 }
 
 /**
@@ -268,7 +304,7 @@ async function main() {
     console.log('  ok a platform past the current stop previews, offers Start, and Escape closes it');
 
     // ---- 4. The map reaches the final district, and its capstone refuses too ----
-    await jumpToDistrict(page, 20, LAST);
+    await jumpToDistrict(page, 20, LAST, 'desktop capstone');
     assert.equal(
       await page.getByTestId(`lp-lesson-${LAST}`).getAttribute('data-district'),
       'modules:08-capstones',
@@ -321,7 +357,7 @@ async function main() {
     assert.equal(await stateOf(seededPage, 'P.2.5'), 'available');
     assert.equal(await stateOf(seededPage, 'P.3'), 'available');
     // The capstone lives on the last image; the rail names every district, so this is one click.
-    await jumpToDistrict(seededPage, 20, LAST);
+    await jumpToDistrict(seededPage, 20, LAST, 'seeded capstone');
     assert.equal(await stateOf(seededPage, LAST), 'completed', 'progress reaches the final phase');
     assert.ok(
       (await seededPage.getByTestId('lp-district-20').getAttribute('aria-label')).includes(
@@ -329,12 +365,12 @@ async function main() {
       ),
       'the last district counts its own verified lesson'
     );
-    await jumpToDistrict(seededPage, 0, 'P.1');
+    await jumpToDistrict(seededPage, 0, 'P.1', 'seeded first lesson');
     await seededPage.getByTestId('lp-lesson-P.1').click();
     await seededPage.getByTestId('lp-preview-card').waitFor({ timeout: 10000 });
     assert.equal(    await seededPage.getByTestId('lp-preview-action').innerText(), 'Review lesson');
     await seededPage.keyboard.press('Escape');
-    await jumpToDistrict(seededPage, 20, LAST);
+    await jumpToDistrict(seededPage, 20, LAST, 'seeded capstone review');
     await seededPage.getByTestId(`lp-lesson-${LAST}`).click();
     await seededPage.getByTestId('lp-preview-card').waitFor({ timeout: 10000 });
     assert.equal(await seededPage.getByTestId('lp-preview-title').innerText(), titleOf(LAST));
@@ -377,7 +413,7 @@ async function main() {
       true,
       'the path has no horizontal scroll on a phone'
     );
-    await jumpToDistrict(phonePage, 20, LAST);
+    await jumpToDistrict(phonePage, 20, LAST, 'phone capstone');
     assert.equal(await phonePage.getByTestId(`lp-lesson-${LAST}`).isVisible(), true);
     await phonePage.getByTestId(`lp-lesson-${LAST}`).click();
     await phonePage.getByTestId('lp-preview-sheet').waitFor({ timeout: 10000 });
@@ -390,7 +426,7 @@ async function main() {
     await phonePage.getByTestId('lp-preview-sheet-close').click();
     await phonePage.getByTestId('lp-preview-sheet').waitFor({ state: 'detached', timeout: 5000 });
 
-    await jumpToDistrict(phonePage, 0, 'P.1');
+    await jumpToDistrict(phonePage, 0, 'P.1', 'phone first lesson');
     await phonePage.getByTestId('lp-lesson-P.1').click();
     await phonePage.getByTestId('lp-preview-sheet').waitFor({ timeout: 10000 });
     await phonePage.getByTestId('lp-preview-action').click();
