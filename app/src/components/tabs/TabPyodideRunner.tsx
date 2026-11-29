@@ -1628,11 +1628,15 @@ export const TabPyodideRunner: React.FC<TabPyodideRunnerProps> = ({
   const openPredictView = () => {
     // Read has no Predict view; Write does, so pressing Predict there stays in Write.
     if (!editorShown || shownLayout === 'read') chooseLayout('study');
+    // Predict is a question *about* the code, so it opens beside it, never in its place: replacing
+    // the only pane hid the editor behind the gate and the next visit loaded a workbench with no
+    // code on screen at all (`editorPanes.ts`). A learner who closed main.py gets it back here.
+    const codeMissing = slotFor(panes, 'main') === null;
     if (slotFor(panes, 'predict') !== null) {
-      commitPanes(showView(panes, 'predict'));
+      commitPanes(codeMissing ? splitPane(panes, 'main') : showView(panes, 'predict'));
       return;
     }
-    commitPanes(isSplit(panes) ? showView(panes, 'predict') : splitPane(panes, 'predict'));
+    commitPanes(splitPane(panes, 'predict'));
   };
   // Predict first (see `app/src/predictGate.ts`). The gate owns the question, its store record
   // and the run it holds; every surface asks for a run through it.

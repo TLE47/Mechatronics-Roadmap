@@ -206,7 +206,11 @@ export function RunnerEditorCard(props: RunnerEditorCardProps) {
   // remembering Visual and then being handed a folded card on the next visit made the choice look
   // forgotten, so a stored `visual` opens the body with it in front.
   const startsFolded = (preset: WorkspaceLayout | null | undefined, phone: boolean) =>
-    (preset === 'study' || preset === 'read') && !phone && readBlockSettings().mode !== 'visual';
+    // Folded is a *space* answer, not a preset one: only the surfaces where the editor would eat the
+    // screen (a phone, or the compact shell) start closed. A desktop that opened folded handed the
+    // learner a workbench with no code in it until they found Expand, and that is the one thing this
+    // card exists to show.
+    (phone || preset === 'compact') && readBlockSettings().mode !== 'visual';
   const [bodyCollapsed, setBodyCollapsed] = useState(startsFolded(layout, isPhone));
   const [editorSettingsOpen, setEditorSettingsOpen] = useState(false);
   const [editorTooltips, setEditorTooltips] = useState(() => readEditorSettings().tooltips);
