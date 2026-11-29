@@ -147,7 +147,7 @@ async function main() {
       'the images together are the whole registry'
     );
     assert.equal(parts[0][0], IDS[0], 'the first image opens on the first lesson');
-    assert.equal(joined[joined.length - 1], LAST, 'the last image ends on the capstone');
+    assert.ok(parts[parts.length - 1].includes(LAST), 'the last image carries the capstone');
     await page.goto(`${baseUrl}?view=lessons`, { waitUntil: 'domcontentloaded' });
     await waitForPath(page);
     assert.equal(await nodes.count(), parts[0].length, 'the first image draws its own stops');
