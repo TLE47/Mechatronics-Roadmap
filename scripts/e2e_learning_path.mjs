@@ -8,9 +8,10 @@
  *
  *   - Lessons in the header tray opens the path, from Home and from the runner's own address;
  *   - every one of the 97 registry lessons renders in curriculum order, from Python through the
- *     math ramp, Stage 0, tracks 00–08 and every module lab;
- *   - the district map names all 21 districts and jumps to the last one, so late phases are
- *     reachable without dragging a ten-thousand-pixel page;
+ *     math ramp, Stage 0, tracks 00–08 and every module lab, across the map images that carry at
+ *     most thirty stops each;
+ *   - the district map names all 21 districts and jumps to the last one, from any image, so late
+ *     phases are reachable without dragging a ten-thousand-pixel page;
  *   - the real verified map produces all four states, seeded and unseeded, and a phone sees the
  *     same 97 platforms with no horizontal scroll;
  *   - a platform opens a preview with its place in the whole path, Start enters the runner on that
@@ -70,6 +71,39 @@ async function jumpToDistrict(page, index, firstId) {
   );
 }
 
+/**
+ * Every platform in the city, image by image.
+ *
+ * A map image carries at most thirty stops, so the whole registry is proved by walking the images
+ * and joining them: 97 platforms, in curriculum order, each exactly once. The walk also exercises
+ * the `?part=` deep link each image has.
+ */
+async function everyPart(page, baseUrl) {
+  const label = await page.locator('.lp-pager-count').innerText();
+  const total = Number(label.split('/')[1]);
+  assert.ok(total > 1, `the city should be more than one image, got ${label}`);
+  const parts = [];
+  for (let part = 1; part <= total; part += 1) {
+    if (part > 1) {
+      await page.goto(`${baseUrl}?view=lessons&part=${part}`, { waitUntil: 'domcontentloaded' });
+      await waitForPath(page);
+    }
+    await page.waitForFunction(
+      () => document.querySelectorAll('[data-testid^="lp-lesson-"]').length > 0,
+      undefined,
+      { timeout: 15000 }
+    );
+    parts.push(
+      await page.evaluate(() =>
+        [...document.querySelectorAll('[data-testid^="lp-lesson-"]')].map((node) =>
+          node.getAttribute('data-testid').replace('lp-lesson-', '')
+        )
+      )
+    );
+  }
+  return parts;
+}
+
 async function main() {
   const ownServer = process.env.E2E_BASE_URL ? null : await startDevServer(process.cwd());
   const baseUrl = process.env.E2E_BASE_URL ?? ownServer.baseUrl;
@@ -95,34 +129,41 @@ async function main() {
     );
 
     const nodes = page.locator('[data-testid^="lp-lesson-"]');
-    assert.equal(await nodes.count(), 97, 'every registry lesson is a platform');
-    const order = await page.evaluate(() =>
-      [...document.querySelectorAll('[data-testid^="lp-lesson-"]')].map((node) =>
-        node.getAttribute('data-testid').replace('lp-lesson-', '')
-      )
+    // One image at a time: the plate carries at most thirty stops, so the registry is proved by
+    // walking every image and joining them.
+    const parts = await everyPart(page, baseUrl);
+    assert.ok(
+      parts.every((part) => part.length > 0 && part.length <= 30),
+      'every image carries between one and thirty stops'
     );
-    assert.deepEqual(order, IDS, 'the city keeps the registry order exactly');
+    assert.deepEqual(parts.flat(), IDS, 'the images together keep the registry order exactly');
+    await page.goto(`${baseUrl}?view=lessons`, { waitUntil: 'domcontentloaded' });
+    await waitForPath(page);
+    assert.equal(await nodes.count(), parts[0].length, 'the first image draws its own stops');
     assert.equal(await stateOf(page, 'P.1'), 'current');
     assert.equal(await stateOf(page, 'P.2'), 'available');
     assert.equal(await stateOf(page, 'P.2.5'), 'locked');
-    assert.equal(await stateOf(page, LAST), 'locked', 'the final capstone is present and locked');
+    assert.equal(
+      await page.getByTestId('lp-district-20').getAttribute('data-part'),
+      String(parts.length - 1),
+      'the capstone district is named on the first image and lives on the last'
+    );
     assert.ok(
       (await page.getByTestId('lp-lesson-P.1').getAttribute('aria-label')).includes(titleOf('P.1')),
       'a platform announces its lesson title'
     );
 
     const labels = page.locator('[data-testid^="lp-lesson-"] .lp-name');
-    assert.equal(await labels.count(), 97, 'every platform prints its lesson name');
+    assert.equal(
+      await labels.count(),
+      parts[0].length,
+      'every platform on the image prints its lesson name'
+    );
     assert.equal(await labels.first().isVisible(), true, 'the first label is on screen');
     assert.equal(
       await page.getByTestId('lp-lesson-P.1').getAttribute('data-district'),
       'track-p',
       'the first platform belongs to the Python district'
-    );
-    assert.equal(
-      await page.getByTestId(`lp-lesson-${LAST}`).getAttribute('data-district'),
-      'modules:08-capstones',
-      'the last platform belongs to the capstone-lab district'
     );
 
     const chips = page.locator('[data-testid^="lp-district-"]');
@@ -141,7 +182,9 @@ async function main() {
       await page.getByTestId('lp-district-20').locator('.lp-district-count').innerText(),
       '0/1'
     );
-    console.log('  ok 97 platforms in registry order, 21 district chips, four states from real progress');
+    console.log(
+      `  ok ${IDS.length} platforms in registry order across ${parts.length} images, 21 district chips, four states from real progress`
+    );
 
     // ---- 2. Preview, Start, and Back with the offset remembered ----
     await page.getByTestId('lp-lesson-P.1').click();
@@ -192,6 +235,11 @@ async function main() {
 
     // ---- 4. The map reaches the final district, and its capstone refuses too ----
     await jumpToDistrict(page, 20, LAST);
+    assert.equal(
+      await page.getByTestId(`lp-lesson-${LAST}`).getAttribute('data-district'),
+      'modules:08-capstones',
+      'the last platform belongs to the capstone-lab district'
+    );
     assert.equal(await stateOf(page, LAST), 'locked');
     await page.waitForFunction(
       () =>
@@ -243,6 +291,8 @@ async function main() {
     assert.equal(await stateOf(seededPage, 'P.2'), 'current');
     assert.equal(await stateOf(seededPage, 'P.2.5'), 'available');
     assert.equal(await stateOf(seededPage, 'P.3'), 'locked');
+    // The capstone lives on the last image; the rail names every district, so this is one click.
+    await jumpToDistrict(seededPage, 20, LAST);
     assert.equal(await stateOf(seededPage, LAST), 'completed', 'progress reaches the final phase');
     assert.ok(
       (await seededPage.getByTestId('lp-district-20').getAttribute('aria-label')).includes(
@@ -250,10 +300,12 @@ async function main() {
       ),
       'the last district counts its own verified lesson'
     );
+    await jumpToDistrict(seededPage, 0, 'P.1');
     await seededPage.getByTestId('lp-lesson-P.1').click();
     await seededPage.getByTestId('lp-preview-card').waitFor({ timeout: 10000 });
     assert.equal(    await seededPage.getByTestId('lp-preview-action').innerText(), 'Review lesson');
     await seededPage.keyboard.press('Escape');
+    await jumpToDistrict(seededPage, 20, LAST);
     await seededPage.getByTestId(`lp-lesson-${LAST}`).click();
     await seededPage.getByTestId('lp-preview-card').waitFor({ timeout: 10000 });
     assert.equal(await seededPage.getByTestId('lp-preview-title').innerText(), titleOf(LAST));
@@ -282,10 +334,11 @@ async function main() {
     phonePage.on('pageerror', (error) => phoneErrors.push(error.message));
     await phonePage.goto(`${baseUrl}?view=lessons`, { waitUntil: 'domcontentloaded' });
     await waitForPath(phonePage);
-    assert.equal(
-      await phonePage.locator('[data-testid^="lp-lesson-"]').count(),
-      97,
-      'a phone gets the complete curriculum too'
+    const phoneParts = await everyPart(phonePage, baseUrl);
+    assert.deepEqual(
+      phoneParts.flat(),
+      IDS,
+      'a phone gets the complete curriculum too, in the same order'
     );
     assert.equal(
       await phonePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),

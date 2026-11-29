@@ -138,6 +138,25 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   const districtOffset = pages
     .slice(0, Math.min(pageIndex, pages.length))
     .reduce((sum, part) => sum + part.districts.length, 0);
+  // The map's rail names every district in the city, not only the ones on this image: a learner who
+  // wants the capstone should not have to guess which part it lives on. Each chip remembers its
+  // image, and choosing one turns to that image before it scrolls.
+  const pageFirst = useMemo(() => {
+    const firsts: number[] = [];
+    let seen = 0;
+    for (const part of pages) {
+      firsts.push(seen);
+      seen += part.districts.length;
+    }
+    return firsts;
+  }, [pages]);
+  const districtPart = useMemo(() => {
+    const partOf: number[] = [];
+    pages.forEach((entry, index) => {
+      entry.districts.forEach(() => partOf.push(index));
+    });
+    return partOf;
+  }, [pages]);
   const summary = pathSummary(nodes);
   const percent = summary.total === 0 ? 0 : Math.round((summary.done / summary.total) * 100);
   const districtsDone = districts.filter((district) => district.done === district.count).length;
@@ -516,6 +535,8 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   const chipRefs = useRef(new Map<number, HTMLButtonElement>());
   const navRef = useRef<HTMLDivElement | null>(null);
   const [activeDistrict, setActiveDistrict] = useState(0);
+  // The rail and the pager speak in the whole city's district numbers, not the image's.
+  const activeGlobal = districtOffset + activeDistrict;
   const [allDistricts, setAllDistricts] = useState(false);
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
   const active = pageDistricts[Math.min(activeDistrict, pageDistricts.length - 1)] ?? null;
@@ -645,14 +666,14 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   // is a wrapping grid with no overflow, so this is a no-op there.
   useEffect(() => {
     const nav = navRef.current;
-    const chip = chipRefs.current.get(activeDistrict);
+    const chip = chipRefs.current.get(activeGlobal);
     if (!nav || !chip || nav.scrollWidth <= nav.clientWidth + 2) return;
     const target = chip.offsetLeft - nav.clientWidth / 2 + chip.clientWidth / 2;
     nav.scrollTo({
       left: Math.max(0, target),
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
     });
-  }, [activeDistrict]);
+  }, [activeGlobal]);
 
   const jumpTo = (district: PathDistrict) => {
     const element = nodeRefs.current.get(district.firstLessonId);
@@ -663,27 +684,37 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
     });
   };
 
-  const stepDistrict = (delta: number) => {
-    const index = activeDistrict + delta;
-    if (index < 0) {
-      goPage(pageIndex - 1);
+  /** Turn to the image a district lives on, then scroll to its first platform. */
+  const travelTo = (globalIndex: number) => {
+    const district = districts[globalIndex];
+    if (!district) return;
+    const part = districtPart[globalIndex] ?? 0;
+    if (part !== pageIndex) {
+      setPageIndex(part);
+      setActiveDistrict(Math.max(0, globalIndex - (pageFirst[part] ?? 0)));
+      setAllDistricts(false);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      // The platforms of the image being turned to do not exist yet, so the scroll waits for the
+      // first one to be placed rather than racing the render that is about to draw it.
+      const id = district.firstLessonId;
+      const scrollWhenPlaced = (attempt: number) => {
+        const element = nodeRefs.current.get(id);
+        if (element) {
+          element.scrollIntoView({
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            block: 'start',
+          });
+          return;
+        }
+        if (attempt < 20) window.setTimeout(() => scrollWhenPlaced(attempt + 1), 50);
+      };
+      window.setTimeout(() => scrollWhenPlaced(0), 60);
       return;
     }
-    if (index >= pageDistricts.length) {
-      goPage(pageIndex + 1);
-      return;
-    }
-    const next = pageDistricts[index];
-    if (next && next !== active) jumpTo(next);
+    jumpTo(district);
   };
 
-  const goPage = (next: number) => {
-    if (next < 0 || next >= pages.length) return;
-    setPageIndex(next);
-    setActiveDistrict(0);
-    setAllDistricts(false);
-    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  };
+  const stepDistrict = (delta: number) => travelTo(activeGlobal + delta);
 
   return (
     <main className="lp-root" data-testid="learning-path">
@@ -788,7 +819,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
               type="button"
               className="lp-map-step"
               onClick={() => stepDistrict(-1)}
-              disabled={pageIndex <= 0 && activeDistrict <= 0}
+              disabled={activeGlobal <= 0}
               aria-label="Previous district"
             >
               <ChevronLeft aria-hidden="true" />
@@ -797,15 +828,12 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
               <span className="lp-map-jump-label">Travel to</span>
               <select
                 aria-label="Jump to district"
-                value={activeDistrict}
-                onChange={(event) => {
-                  const next = pageDistricts[Number(event.target.value)];
-                  if (next) jumpTo(next);
-                }}
+                value={activeGlobal}
+                onChange={(event) => travelTo(Number(event.target.value))}
               >
-                {pageDistricts.map((district, index) => (
-                  <option key={`${district.key}-${index}`} value={index}>
-                    {String(districtOffset + index + 1).padStart(2, '0')} · {district.label} (
+                {districts.map((district, globalIndex) => (
+                  <option key={`${district.key}-${globalIndex}`} value={globalIndex}>
+                    {String(globalIndex + 1).padStart(2, '0')} · {district.label} (
                     {district.done}/{district.count})
                   </option>
                 ))}
@@ -815,7 +843,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
               type="button"
               className="lp-map-step"
               onClick={() => stepDistrict(1)}
-              disabled={pageIndex >= pages.length - 1 && activeDistrict >= pageDistricts.length - 1}
+              disabled={activeGlobal >= districts.length - 1}
               aria-label="Next district"
             >
               <ChevronRight aria-hidden="true" />
@@ -837,20 +865,21 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
           </div>
         </div>
         <div className="lp-districts-track" id="lp-districts-track" ref={navRef}>
-          {pageDistricts.map((district, index) => (
+          {districts.map((district, globalIndex) => (
             <button
-              key={`${district.key}-${index}`}
+              key={`${district.key}-${globalIndex}`}
               type="button"
               ref={(element) => {
-                if (element) chipRefs.current.set(index, element);
-                else chipRefs.current.delete(index);
+                if (element) chipRefs.current.set(globalIndex, element);
+                else chipRefs.current.delete(globalIndex);
               }}
               className="lp-district-chip"
-              data-active={activeDistrict === index ? 'true' : 'false'}
-              data-testid={`lp-district-${index}`}
-              aria-current={activeDistrict === index ? 'location' : undefined}
+              data-active={activeGlobal === globalIndex ? 'true' : 'false'}
+              data-testid={`lp-district-${globalIndex}`}
+              data-part={districtPart[globalIndex] ?? 0}
+              aria-current={activeGlobal === globalIndex ? 'location' : undefined}
               aria-label={`${district.label}: ${district.done} of ${district.count} verified. Jump to its first lesson.`}
-              onClick={() => jumpTo(district)}
+              onClick={() => travelTo(globalIndex)}
             >
               <span className="lp-district-name">{district.short}</span>
               <span className="lp-district-full">{district.label}</span>
