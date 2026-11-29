@@ -23,8 +23,9 @@ import type { PathRegionId } from './learningPathRegions.ts';
  * - **Deterministic.** Phase, size and drift come from the plateau index through an integer hash,
  *   never from a clock or `Math.random`.
  *
- * A phone keeps the stacked chain: 97 stops cannot become a diorama on a 390 px screen without
- * shrinking every marker below a touch target, so `compact` returns the vertical arrangement.
+ * A phone keeps the stacked chain, but as a trail: 97 stops cannot become a diorama on a 390 px
+ * screen without shrinking every marker below a touch target, so `compact` returns a vertical page
+ * that scrolls, one stop every 242 world px, with at most ten plaques in any screenful.
  */
 
 const MIN_ISLAND_W = 620;
@@ -151,8 +152,10 @@ export interface ArchipelagoNode {
 }
 
 export interface ArchipelagoIsland {
-  /** Index into the plateau list. */
+  /** Index of this image in the world. */
   index: number;
+  /** The track this image belongs to; the second image of a track keeps the same plate. */
+  track: number;
   key: string;
   label: string;
   short: string;
@@ -183,6 +186,15 @@ export interface Archipelago {
   points: { x: number; y: number }[];
   /** The road through every platform, in world pixels. */
   road: string;
+  /**
+   * Pads sampled evenly along that same road centreline, for the painted route's lit squares.
+   * Never more than `CHIP_CAP`: one image carries at most thirty chips by construction.
+   */
+  chips: { x: number; y: number }[];
+  /** The camera window's top edge in the full world, when this is a slice. */
+  origin?: number;
+  /** Height of the full world a slice was cut from. */
+  totalHeight?: number;
 }
 
 /** A small, exact drift so no two slabs sit on the same axis. Integer hash: every engine agrees. */
@@ -190,6 +202,108 @@ function drift(seed: number): number {
   let value = Math.imul(seed + 7, 2246822519);
   value = Math.imul(value ^ (value >>> 15), 3266489917);
   return ((value ^ (value >>> 13)) >>> 0) / 4294967296;
+}
+
+/**
+ * A stop is scattered on a disc around its survey position, and the road bends a few pixels off the
+ * straight line between two stops: hand-laid, not plotted. Both are seeded by the stop's lesson
+ * index, so the map looks scattered but a reload, a resize or a screenshot lands on the same pixels.
+ * The phone trail deliberately does not scatter: its stops sit on one smooth curve.
+ */
+const STOP_SCATTER = 18;
+
+/**
+ * Row pitch of the phone trail, in world px. The band is 784 screen px at the 0.325 camera
+ * (2412 world px), so 242 world px per stop shows at most ten plaques in any screenful. The phone
+ * world is therefore taller than the band and scrolls; the trail runs down it rather than across.
+ */
+const PHONE_ROW_PITCH = 242;
+/** Sky kept above the first phone stop so the painted backdrop opens the map. */
+const PHONE_TOP_AIR = 120;
+/** Sky kept below the last phone stop so the road does not end on the frame edge. */
+const PHONE_BOTTOM_AIR = 140;
+/** How far the trail sways either side of the centre line, as a share of the world width. */
+const PHONE_SWAY = 0.26;
+/** Radians the sway turns between two stops: a long S across a part, not a zigzag. */
+const PHONE_SWAY_STEP = 0.5;
+
+/**
+ * An image shows at most this many stops. A longer track continues on a fresh image, and a track
+ * always starts its own image — a short last image is left short rather than filled by the next
+ * track.
+ */
+const IMAGE_CAPACITY = 30;
+
+/** A uniform point on a disc of `radius` around the origin: any direction, any distance outward. */
+function scatter(seed: number, radius: number): { x: number; y: number } {
+  const angle = drift(seed * 2 + 1) * Math.PI * 2;
+  const distance = radius * Math.sqrt(drift(seed * 2 + 2));
+  return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance };
+}
+
+/**
+ * Scatter a stop run on discs, then pull any pair that drifted past the road's spacing envelope back
+ * toward each other. The stops stay off-grid; the road still never jumps a lane gap in one step.
+ */
+const ROAD_MAX_GAP = 172;
+
+function scatterRun(
+  points: readonly { x: number; y: number }[],
+  radius: number
+): { x: number; y: number }[] {
+  const out = points.map((point, index) => {
+    const off = scatter(index, radius);
+    return { x: point.x + off.x, y: point.y + off.y };
+  });
+  for (let index = 1; index < out.length; index += 1) {
+    const previous = out[index - 1];
+    const point = out[index];
+    const gap = Math.hypot(point.x - previous.x, point.y - previous.y);
+    if (gap > ROAD_MAX_GAP) {
+      const ratio = ROAD_MAX_GAP / gap;
+      out[index] = {
+        x: previous.x + (point.x - previous.x) * ratio,
+        y: previous.y + (point.y - previous.y) * ratio,
+      };
+    }
+  }
+  return out;
+}
+
+/**
+ * One extra control point between consecutive stops, pushed off the chord. The curve still passes
+ * through every stop; the extra bends are what make the road read as a path laid over the city.
+ *
+ * The bends alternate sides — a stretch that bows up is followed by one that bows down — so the road
+ * runs in one continuous S rather than drifting off in a single direction. How far it bows is random
+ * but capped: enough to look laid by hand, never enough to lose the next stop behind a swing.
+ */
+const WANDER_MAX = 22;
+const WANDER_SCALE = 0.2;
+
+function wander(points: readonly { x: number; y: number }[]): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (let index = 0; index < points.length; index += 1) {
+    const point = points[index];
+    out.push(point);
+    const next = points[index + 1];
+    if (!next) break;
+    const dx = next.x - point.x;
+    const dy = next.y - point.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 24) continue;
+    const turn = index % 2 === 0 ? 1 : -1;
+    const reach = Math.min(WANDER_MAX, length * WANDER_SCALE);
+    const bulge = turn * reach * (0.6 + drift(index * 97 + 11) * 0.4);
+    // A mostly horizontal stretch bows up or down; a mostly vertical one bows left or right, so the
+    // curve always bends across the road, not along it.
+    out.push(
+      Math.abs(dx) >= Math.abs(dy)
+        ? { x: (point.x + next.x) / 2, y: (point.y + next.y) / 2 + bulge }
+        : { x: (point.x + next.x) / 2 + bulge, y: (point.y + next.y) / 2 }
+    );
+  }
+  return out;
 }
 
 /**
@@ -342,51 +456,98 @@ export interface ArchipelagoOptions {
   width: number;
   /** A phone: the stacked chain, one platform per row. */
   compact?: boolean;
+  /** Minimum world height, so a short page still fills the frame it is scored in. */
+  minHeight?: number;
+}
+
+const CHIP_CAP = 30;
+
+/**
+ * Pads at even distances along the road, ends excluded. One image never carries more than
+ * `CHIP_CAP`; spacing is equal, so the route never crowds its last bend with chips.
+ */
+export function roadChips(points: readonly { x: number; y: number }[]): { x: number; y: number }[] {
+  if (points.length < 2) return [];
+  const spans: number[] = [0];
+  for (let index = 1; index < points.length; index += 1) {
+    spans.push(
+      spans[index - 1] +
+        Math.hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y)
+    );
+  }
+  const total = spans[spans.length - 1];
+  if (total <= 0) return [];
+  const count = Math.min(CHIP_CAP, Math.max(4, Math.round(total / 420)));
+  const out: { x: number; y: number }[] = [];
+  for (let index = 1; index <= count; index += 1) {
+    const target = (total * index) / (count + 1);
+    let at = 0;
+    while (at < spans.length - 2 && spans[at + 1] < target) at += 1;
+    const span = spans[at + 1] - spans[at];
+    const blend = span > 0 ? (target - spans[at]) / span : 0;
+    out.push({
+      x: points[at].x + (points[at + 1].x - points[at].x) * blend,
+      y: points[at].y + (points[at + 1].y - points[at].y) * blend,
+    });
+  }
+  return out;
 }
 
 export function buildArchipelago(
   districts: readonly PathDistrict[],
   options: ArchipelagoOptions
 ): Archipelago {
-  const width = Math.max(MIN_ISLAND_W + 32, Math.round(options.width) || 1200);
   const compact = options.compact ?? false;
+  // Phones use the measured width itself: a clamped wide world is clipped to a narrow vertical
+  // slice of the city, which stretches the plate and hides the band the reference shows.
+  const width = compact
+    ? Math.max(320, Math.round(options.width) || 390)
+    : Math.max(MIN_ISLAND_W + 32, Math.round(options.width) || 1200);
 
-  if (compact) return buildStacked(districts, width);
+  if (compact) return buildStacked(districts, width, options.minHeight);
 
   const groups = plateauGroups(districts);
   const total = groups.reduce((sum, group) => sum + group.indices.length, 0);
   // One road, every stop on it, in curriculum order down the map: the trip starts at the top-left
   // and travels the lanes, so a district is a stretch of road rather than a slice of a ring.
   const trip = roadTrip(width, total);
-  const height = trip.height;
-  const arm = trip.points;
+  const minHeight = Math.max(0, options.minHeight ?? 0);
+  const spread = minHeight > trip.height ? minHeight / trip.height : 1;
+  const height = Math.round(trip.height * spread);
+  if (spread !== 1) for (const point of trip.points) point.y *= spread;
+  const arm = scatterRun(trip.points, STOP_SCATTER);
   const points: { x: number; y: number }[] = [];
   const islands: ArchipelagoIsland[] = [];
   const pad = 64;
   let cursor = 0;
 
-  groups.forEach((group, index) => {
+  groups.forEach((group, track) => {
     const count = group.indices.length;
     const slice = arm.slice(cursor, cursor + count);
     cursor += count;
-    const xs = slice.map((point) => point.x);
-    const ys = slice.map((point) => point.y);
-    const left = Math.round(Math.max(0, Math.min(...xs) - pad));
-    const top = Math.round(Math.max(0, Math.min(...ys) - pad));
-    const right = Math.round(Math.min(width, Math.max(...xs) + pad));
-    const bottom = Math.round(Math.min(height, Math.max(...ys) + pad));
-    const centreX = xs.reduce((a, b) => a + b, 0) / Math.max(1, count);
-    const centreY = ys.reduce((a, b) => a + b, 0) / Math.max(1, count);
-    const nodes: ArchipelagoNode[] = slice.map((point, offset) => ({
-      x: Math.round(point.x - left),
-      y: Math.round(point.y - top),
-      lesson: group.indices[offset],
-    }));
-    for (const point of slice) points.push(point);
 
-    islands.push({
-      index,
-      key: `${group.regions.join('-')}-${index}`,
+    for (let offset = 0; offset < count; offset += IMAGE_CAPACITY) {
+      const lessons = group.indices.slice(offset, offset + IMAGE_CAPACITY);
+      const chunk = slice.slice(offset, offset + IMAGE_CAPACITY);
+      const xs = chunk.map((point) => point.x);
+      const ys = chunk.map((point) => point.y);
+      const left = Math.round(Math.max(0, Math.min(...xs) - pad));
+      const top = Math.round(Math.max(0, Math.min(...ys) - pad));
+      const right = Math.round(Math.min(width, Math.max(...xs) + pad));
+      const bottom = Math.round(Math.min(height, Math.max(...ys) + pad));
+      const centreX = xs.reduce((a, b) => a + b, 0) / Math.max(1, chunk.length);
+      const centreY = ys.reduce((a, b) => a + b, 0) / Math.max(1, chunk.length);
+      const nodes: ArchipelagoNode[] = chunk.map((point, at) => ({
+        x: Math.round(point.x - left),
+        y: Math.round(point.y - top),
+        lesson: lessons[at],
+      }));
+      for (const point of chunk) points.push(point);
+
+      islands.push({
+        index: islands.length,
+        track,
+        key: `${group.regions.join('-')}-${track}-${Math.floor(offset / IMAGE_CAPACITY)}`,
       label: group.regions.map((region) => REGION_NAME[region]).join(' · '),
       short: group.regions.map((region) => REGION_NAME[region]).join(' + '),
       region: group.regions[0],
@@ -403,50 +564,108 @@ export function buildArchipelago(
         x: Math.round(Math.min(Math.max(centreX - left, 70), right - left - 70)),
         y: Math.round(Math.min(Math.max(centreY - top, 20), bottom - top - 20)),
       },
-      first: group.first,
-      last: group.last,
-      count,
-      done: group.done,
+      first: lessons[0],
+      last: lessons[lessons.length - 1],
+      count: lessons.length,
+      done: Math.max(0, Math.min(lessons.length, group.done - offset)),
       nodes,
-    });
+      });
+    }
   });
 
   // The route is the arm itself: the stops come back in constellation order, and each
   // constellation's own stops in curriculum order, so the line through them never leaves the sweep.
+  const roadPoints = wander(points);
   return {
     width,
     height,
     islands,
     points,
-    road: smoothPath(points),
+    road: smoothPath(roadPoints),
+    chips: roadChips(roadPoints),
   };
 }
 
+
 /**
- * The stacked chain, kept for phones. One platform per row, narrower slabs, down the page.
+ * A camera window onto one world. The slice carries the same road geometry as the full world
+ * (so dashes and paint line up across a seam) but only the stops, islands and chips inside
+ * its window, translated into slice coordinates.
  */
-function buildStacked(districts: readonly PathDistrict[], width: number): Archipelago {
-  const islands: ArchipelagoIsland[] = [];
+export function sliceArchipelago(world: Archipelago, top: number, bottom: number): Archipelago {
+  const origin = Math.max(0, Math.round(top));
+  const height = Math.max(1, Math.round(bottom) - origin);
+  const inside = (y: number) => y >= origin && y < origin + height;
+  const islands = world.islands
+    .filter((island) => island.top < origin + height && island.top + island.h > origin)
+    .map((island) => ({
+      ...island,
+      top: island.top - origin,
+      nodes: island.nodes.filter((node) => inside(island.top + node.y)),
+    }));
+  const points = world.points
+    .filter((point) => inside(point.y))
+    .map((point) => ({ x: point.x, y: point.y - origin }));
+  const chips = world.chips
+    .filter((chip) => inside(chip.y))
+    .map((chip) => ({ x: chip.x, y: chip.y - origin }));
+  return { ...world, height, islands, points, chips, origin, totalHeight: world.height };
+}
+/**
+ * The stacked chain, kept for phones: at most ten stops on a part, one mostly vertical trail down
+ * the 1200x2412 plate.
+ *
+ * The five-column switchback crowded forty-five chips into the band and spent the whole road
+ * crossing the frame left and right. The trail now runs down a scrolling world at one stop per
+ * 242 world px - ten plaques at most in any screenful - on one long, smooth double-harmonic bend,
+ * so the dashes read as a road going down the city rather than a jitter around a straight line.
+ */
+function buildStacked(districts: readonly PathDistrict[], width: number, minHeight = 0): Archipelago {
+  const total = districts.reduce((sum, district) => sum + district.count, 0);
+  // The world is at least the frozen 2412 px band, so a full ten-stop part uses all of it; a
+  // shorter part keeps the pitch cap and centres its trail in the band instead of stranding it.
+  const span = Math.max(1, total - 1);
+  const height = Math.max(
+    1,
+    Math.round(minHeight),
+    Math.round(PHONE_TOP_AIR + PHONE_BOTTOM_AIR + span * PHONE_ROW_PITCH)
+  );
+  const pitch = PHONE_ROW_PITCH;
+  const startY = PHONE_TOP_AIR;
+  const sway = width * PHONE_SWAY;
+  const phase = drift(total * 17 + 3) * Math.PI * 2;
+  const left = 12;
+  const islandW = width - 24;
+
+  const runs: ArchipelagoNode[][] = [];
   const points: { x: number; y: number }[] = [];
-  let cursor = 0;
-
-  districts.forEach((district, index) => {
-    const rows = district.count;
-    const islandW = width - 24;
-    const h = (rows - 1) * 72 + NODE_H + 96 + 70;
-    const left = 12;
-    const top = Math.round(cursor);
-
+  let stop = 0;
+  for (const district of districts) {
     const nodes: ArchipelagoNode[] = [];
     for (let offset = 0; offset < district.count; offset += 1) {
-      const x = islandW / 2 + (offset % 2 === 1 ? 1 : -1) * Math.min(96, islandW * 0.16);
-      const y = 96 + NODE_H / 2 + offset * 72;
-      nodes.push({ x: Math.round(x), y: Math.round(y), lesson: district.first + offset });
-      points.push({ x: left + Math.round(x), y: top + Math.round(y) });
+      const lesson = district.first + offset;
+      // Two smooth harmonics: one long bend with a shallow second one, so the road keeps curving
+      // across the part instead of stepping left and right at every stop.
+      const t = stop * PHONE_SWAY_STEP + phase;
+      const x = width / 2 + sway * (Math.sin(t) * 0.84 + Math.sin(t * 2 + 0.7) * 0.16);
+      const y = startY + stop * pitch;
+      const worldX = Math.round(Math.min(width - 90, Math.max(90, x)));
+      const worldY = Math.round(Math.min(height - 60, Math.max(60, y)));
+      nodes.push({ x: worldX, y: worldY, lesson });
+      points.push({ x: worldX, y: worldY });
+      stop += 1;
     }
+    runs.push(nodes);
+  }
 
-    islands.push({
+  const islands: ArchipelagoIsland[] = districts.map((district, index) => {
+    const run = runs[index];
+    const ys = run.map((node) => node.y);
+    const top = Math.round(Math.max(0, Math.min(...ys) - 92));
+    const bottom = Math.round(Math.min(height, Math.max(...ys) + 92));
+    return {
       index,
+      track: index,
       key: `${district.key}-${index}`,
       label: district.label,
       short: district.short,
@@ -455,24 +674,25 @@ function buildStacked(districts: readonly PathDistrict[], width: number): Archip
       left,
       top,
       w: islandW,
-      h: Math.round(h),
+      h: Math.round(Math.max(120, bottom - top)),
       labelAnchor: 'tl',
       labelAt: { x: Math.round(islandW / 2), y: 24 },
       first: district.first,
       last: district.last,
       count: district.count,
       done: district.done,
-      nodes,
-    });
-
-    cursor += h + 26;
+      nodes: run.map((node) => ({ x: node.x - left, y: node.y - top, lesson: node.lesson })),
+    };
   });
 
+  // No wander on the phone: the trail is drawn exactly through its stops, so every bend comes from
+  // the curve itself rather than from a random bow added between each pair of platforms.
   return {
     width,
-    height: Math.max(1, Math.round(cursor - 26)),
+    height,
     islands,
     points,
     road: smoothPath(points),
+    chips: roadChips(points),
   };
 }

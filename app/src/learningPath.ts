@@ -357,6 +357,62 @@ export function pathDistricts(nodes: readonly PathNode[]): PathDistrict[] {
   return districts;
 }
 
+/**
+ * One rendered map image: a run of districts whose stops all fit in one plate.
+ *
+ * The composition is drawn for one image, not ninety-seven chips: a page carries at most
+ * `maxStops` stops, evenly spread by the island builder, so every map image has room for the road.
+ * Pages are balanced — the split minimises the fullest page — so the last image is never the
+ * crowded one.
+ */
+export interface PathPage {
+  districts: PathDistrict[];
+  /** 1-based number of the page's first district in the whole path. */
+  first: number;
+  /** Stops on this page. */
+  count: number;
+}
+
+export function pathPages(districts: readonly PathDistrict[], maxStops = 30): PathPage[] {
+  const total = districts.reduce((sum, district) => sum + district.count, 0);
+  if (districts.length === 0) return [];
+  const pageCount = Math.max(1, Math.ceil(total / maxStops));
+  const n = districts.length;
+  const sums = [0];
+  for (const district of districts) sums.push(sums[sums.length - 1] + district.count);
+  // dp[p][i]: the smallest possible fullest page for the first i districts in p pages.
+  const dp: number[][] = Array.from({ length: pageCount + 1 }, () => Array(n + 1).fill(Infinity));
+  const cut: number[][] = Array.from({ length: pageCount + 1 }, () => Array(n + 1).fill(-1));
+  dp[0][0] = 0;
+  for (let p = 1; p <= pageCount; p += 1) {
+    for (let i = 1; i <= n; i += 1) {
+      for (let j = 0; j < i; j += 1) {
+        if (dp[p - 1][j] === Infinity) continue;
+        const sum = sums[i] - sums[j];
+        const worst = Math.max(dp[p - 1][j], sum);
+        if (worst < dp[p][i]) {
+          dp[p][i] = worst;
+          cut[p][i] = j;
+        }
+      }
+    }
+  }
+  const pieces: PathDistrict[][] = [];
+  let end = n;
+  for (let p = pageCount; p >= 1; p -= 1) {
+    const start = cut[p][end];
+    if (start < 0) return districts.map((district) => ({ districts: [district], first: 0, count: district.count }));
+    pieces.unshift(districts.slice(start, end));
+    end = start;
+  }
+  let first = 1;
+  return pieces.map((part) => {
+    const page = { districts: part, first, count: part.reduce((sum, district) => sum + district.count, 0) };
+    first += part.length;
+    return page;
+  });
+}
+
 /** How much of the slice is verified, for the header's meter. */
 export function pathSummary(nodes: readonly PathNode[]): { done: number; total: number } {
   return {

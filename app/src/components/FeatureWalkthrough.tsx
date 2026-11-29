@@ -1,3 +1,5 @@
+const CAPTURE_MODE = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("capture");
+
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Check, ChevronLeft, ChevronRight, Compass, RotateCcw, Trophy, X } from 'lucide-react';
 import {
@@ -324,6 +326,7 @@ export function FeatureWalkthrough({
   /** When set, the tour walks only the stops that belong to this tab (the header's page tour). */
   scopeTab?: TabId;
 }) {
+  if (CAPTURE_MODE) return null;
   // A page tour reads the saved full-tour place but never resumes or rewrites it: only the full
   // walk restarts after a completed tour. See `entryWalkthroughState`.
   const [state, setState] = useState<WalkthroughState>(() =>

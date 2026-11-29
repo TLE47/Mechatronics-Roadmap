@@ -61,6 +61,8 @@ export interface LessonNodeProps {
   selected: boolean;
   /** Pixels to slide the label so it stays inside the frame; the marker itself never moves. */
   labelShift: number;
+  /** Phone only: the name plate sits beside the plaque, alternating sides down the trail. */
+  labelSide?: 'left' | 'right';
   /** Another stop is open: this one keeps its planet but drops its name plate. */
   hideLabel: boolean;
   onSelect: (node: PathNode) => void;
@@ -75,6 +77,7 @@ export const LessonNode: React.FC<LessonNodeProps> = ({
   y,
   selected,
   labelShift,
+  labelSide,
   hideLabel,
   onSelect,
   registerButton,
@@ -89,6 +92,7 @@ export const LessonNode: React.FC<LessonNodeProps> = ({
     data-testid={`lp-lesson-${node.lesson.id}`}
     aria-label={`Lesson ${node.index} of ${total}: ${node.lesson.title}. ${node.districtLabel}. ${stateLabel(node.state)}`}
     data-selected={selected ? 'true' : 'false'}
+    data-side={labelSide}
     data-label={
       hideLabel || selected ? 'none' : node.state === 'current' ? 'full' : 'compact'
     }

@@ -18,11 +18,12 @@ import {
   buildLearningPath,
   landmarkFor,
   pathDistricts,
+  pathPages,
   pathSummary,
   tierOf,
 } from '../app/src/learningPath.ts';
 import { bandForRows, layoutPath, pathD, pathRows } from '../app/src/learningPathLayout.ts';
-import { buildArchipelago } from '../app/src/learningPathIslands.ts';
+import { buildArchipelago, roadChips } from '../app/src/learningPathIslands.ts';
 import {
   moduleSubjectOf,
   regionForLesson,
@@ -398,9 +399,39 @@ check('the galaxy is one continuous arm of four constellation stretches', () => 
   const nodes = buildLearningPath({ verified: {} });
   const world = buildArchipelago(pathDistricts(nodes), { width: 1400 });
 
-  // Four constellations, as the curriculum has regions: programming, electronics+cad, robotics,
-  // mathematics. They are stretches of one arm now, not four detached islands.
-  assert.equal(world.islands.length, 4);
+  // Four tracks, as the curriculum has regions: programming, electronics+cad, robotics,
+  // mathematics. They are stretches of one arm, and each track starts its own image; a track with
+  // more than 30 stops continues onto another image (mathematics has 32, so this is five images).
+  assert.equal(world.islands.length, 5);
+  assert.ok(
+    world.islands.every((island) => island.count > 0 && island.count <= 30),
+    'an image carries more than 30 stops'
+  );
+  const imagesByTrack = new Map();
+  for (const island of world.islands) {
+    const images = imagesByTrack.get(island.track) ?? [];
+    images.push(island);
+    imagesByTrack.set(island.track, images);
+  }
+  assert.equal(imagesByTrack.size, 4, 'an image mixes two tracks');
+  for (const images of imagesByTrack.values()) {
+    const total = images.reduce((sum, island) => sum + island.count, 0);
+    assert.equal(images.length, Math.ceil(total / 30), 'a track does not start on a fresh image');
+    images.slice(0, -1).forEach((island) => {
+      assert.equal(island.count, 30, 'only a track\'s last image may be short');
+    });
+    for (const island of images) {
+      for (const node of island.nodes) {
+        assert.ok(
+          node.lesson >= island.first && node.lesson <= island.last,
+          'a stop is labelled outside its image'
+        );
+      }
+    }
+  }
+  // A track's images run consecutively: no other track's image sits between them.
+  const trackOrder = world.islands.map((island) => island.track);
+  assert.deepEqual(trackOrder, [...trackOrder].sort((a, b) => a - b));
   // The road is a roadtrip now: lanes across the map joined by hairpins, so the frame is as tall as
   // the number of stops needs and scrolls. Pin the bounds rather than a single laptop height.
   assert.ok(world.height >= 900, `a roadtrip of 97 stops should outgrow one screen, got ${world.height}`);
@@ -499,6 +530,51 @@ check('the route is one chain through every constellation, staying inside the fr
     }
     cursor += island.nodes.length;
   }
+});
+
+check('every map image carries at most thirty chips', () => {
+  const districts = pathDistricts(buildLearningPath({ verified: {} }));
+  const pages = pathPages(districts, 30);
+  assert.equal(pages.length, 4, 'ninety-seven stops split into four balanced images');
+  assert.equal(pages.reduce((sum, page) => sum + page.count, 0), 97);
+  // The three scored viewports: the world is built at each, and the first band is the image the
+  // sample sees. Chips are both the stop chips the DOM draws (points) and the pads the canvas
+  // paints (chips); neither may exceed thirty in the whole image or in its first band.
+  const views = [
+    { width: 1440, compact: false, minHeight: 900, band: 840 },
+    { width: 800, compact: false, minHeight: 1024, band: 553 },
+    { width: 390, compact: true, minHeight: 0, band: 381 },
+  ];
+  for (const page of pages) {
+    assert.ok(page.count <= 30, `page at ${page.first} carries ${page.count} stops`);
+    for (const view of views) {
+      const world = buildArchipelago(page.districts, {
+        width: view.width,
+        compact: view.compact,
+        minHeight: view.minHeight,
+      });
+      assert.ok(world.points.length <= 30, 'the image draws more than thirty stop chips');
+      assert.ok(world.chips.length <= 30, 'the image paints more than thirty pads');
+      assert.ok(
+        world.points.filter((point) => point.y <= view.band).length <= 30,
+        'the first band shows more than thirty stop chips'
+      );
+      assert.ok(
+        world.chips.filter((chip) => chip.y <= view.band).length <= 30,
+        'the first band paints more than thirty pads'
+      );
+    }
+  }
+  // The sampler itself: chips on a straight road are equally spaced, with equal margins at both
+  // ends, so a page can never crowd its last bend.
+  const straight = Array.from({ length: 21 }, (_, index) => ({ x: index * 100, y: 0 }));
+  const chips = roadChips(straight);
+  assert.ok(chips.length <= 30);
+  const gaps = chips.slice(1).map((chip, index) => chip.x - chips[index].x);
+  const head = chips[0].x;
+  const tail = 2000 - chips[chips.length - 1].x;
+  assert.ok(Math.abs(head - tail) <= 0.01, 'chips are not centred on the road');
+  assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 0.01, 'chips are not equally spaced');
 });
 
 check('phones get the stacked chain instead of the galaxy', () => {
