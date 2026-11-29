@@ -16,7 +16,7 @@
  *     same 97 platforms with no horizontal scroll;
  *   - a platform opens a preview with its place in the whole path, Start enters the runner on that
  *     lesson, and Back returns to the path at the offset it was left at;
- *   - a locked platform still previews, names the lesson before it, and refuses its action.
+ *   - a platform past the current stop still previews, and offers its own Start (nothing is gated).
  *
  * The suite uses its own contexts; the browser is shared. It deliberately does not click through the
  * runner beyond `lesson-brief`: the runner's grading is `e2e_focus`/`e2e_micro`'s job, and this
@@ -113,7 +113,7 @@ async function main() {
     headless: true,
   });
   try {
-    // ---- 1. An empty browser: the whole registry, current, available, the rest locked ----
+    // ---- 1. An empty browser: the whole registry, current, available, and nothing gated ----
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     await seedTourSeen(context);
     const page = await context.newPage();
@@ -153,7 +153,15 @@ async function main() {
     assert.equal(await nodes.count(), parts[0].length, 'the first image draws its own stops');
     assert.equal(await stateOf(page, 'P.1'), 'current');
     assert.equal(await stateOf(page, 'P.2'), 'available');
-    assert.equal(await stateOf(page, 'P.2.5'), 'locked');
+    assert.equal(await stateOf(page, 'P.2.5'), 'available');
+    // The path is a map to explore, not a queue: every stop after the current one is open, so no
+    // platform is drawn or announced as locked, and the legend explains only the three states left.
+    assert.equal(await page.locator('[data-state="locked"]').count(), 0, 'no platform is locked');
+    assert.equal(
+      await page.locator('.lp-legend-item').count(),
+      3,
+      'the legend explains the three states a learner can meet'
+    );
     assert.equal(
       await page.getByTestId('lp-district-20').getAttribute('data-part'),
       String(parts.length - 1),
@@ -194,7 +202,7 @@ async function main() {
       '0/1'
     );
     console.log(
-      `  ok ${IDS.length} platforms in registry order across ${parts.length} images, 21 district chips, four states from real progress`
+      `  ok ${IDS.length} platforms across ${parts.length} images, 21 district chips, three states from real progress`
     );
 
     // ---- 2. Preview, Start, and Back with the offset remembered ----
@@ -229,20 +237,21 @@ async function main() {
     assert.equal(await stateOf(page, 'P.1'), 'current', 'Back does not verify anything by itself');
     console.log('  ok Back returns to the path at the offset it was left at');
 
-    // ---- 3. A locked platform previews, names its prerequisite, and refuses ----
+    // ---- 3. A platform past the current stop still previews, and offers its own Start ----
     await page.getByTestId('lp-lesson-P.3').click();
     await page.getByTestId('lp-preview-card').waitFor({ timeout: 10000 });
-    assert.equal(await page.getByTestId('lp-preview-action').isDisabled(), true);
-    assert.equal(await page.getByTestId('lp-preview-action').innerText(), 'Locked');
-    const prereq = await page.getByTestId('lp-preview-prereq').innerText();
-    // The lesson immediately before P.3 in this course is P.2.5, not P.2: the six are real order.
-    assert.ok(
-      prereq.includes(titleOf('P.2.5')),
-      `a locked P.3 must name P.2.5 as its prerequisite, got: ${prereq}`
+    assert.equal(await stateOf(page, 'P.3'), 'available');
+    assert.equal(await page.getByTestId('lp-preview-action').isDisabled(), false);
+    assert.equal(await page.getByTestId('lp-preview-action').innerText(), 'Start lesson');
+    assert.equal(await page.getByTestId('lp-preview-action').getAttribute('data-kind'), 'start');
+    assert.equal(
+      await page.getByTestId('lp-preview-prereq').count(),
+      0,
+      'an open platform names no prerequisite'
     );
     await page.keyboard.press('Escape');
     await page.getByTestId('lp-preview-card').waitFor({ state: 'detached', timeout: 5000 });
-    console.log('  ok a locked platform previews its prerequisite and Escape closes the card');
+    console.log('  ok a platform past the current stop previews, offers Start, and Escape closes it');
 
     // ---- 4. The map reaches the final district, and its capstone refuses too ----
     await jumpToDistrict(page, 20, LAST);
@@ -251,7 +260,8 @@ async function main() {
       'modules:08-capstones',
       'the last platform belongs to the capstone-lab district'
     );
-    assert.equal(await stateOf(page, LAST), 'locked');
+    assert.equal(await stateOf(page, LAST), 'available');
+    assert.equal(await stateOf(page, BEFORE_LAST), 'available');
     await page.waitForFunction(
       () =>
         document.querySelector('[data-testid="lp-district-20"]')?.getAttribute('data-active') ===
@@ -266,14 +276,15 @@ async function main() {
       'lesson 97 of 97 · capstone labs',
       'the last lesson knows it is last'
     );
-    const lastPrereq = await page.getByTestId('lp-preview-prereq').innerText();
-    assert.ok(
-      lastPrereq.includes(titleOf(BEFORE_LAST)),
-      `the capstone must name ${BEFORE_LAST} as its prerequisite, got: ${lastPrereq}`
+    assert.equal(
+      await page.getByTestId('lp-preview-prereq').count(),
+      0,
+      'the capstone is open like every other stop'
     );
-    assert.equal(await page.getByTestId('lp-preview-action').isDisabled(), true);
+    assert.equal(await page.getByTestId('lp-preview-action').isDisabled(), false);
+    assert.equal(await page.getByTestId('lp-preview-action').innerText(), 'Start lesson');
     await page.keyboard.press('Escape');
-    console.log('  ok the district map jumps to the final capstone, whose prerequisite is the prior row');
+    console.log('  ok the district map jumps to the final capstone, which is open like the rest');
 
     // ---- 5. The header tray's Lessons door goes to the path, not the runner ----
     await page.goto(`${baseUrl}?view=home`, { waitUntil: 'domcontentloaded' });
@@ -301,7 +312,7 @@ async function main() {
     assert.equal(await stateOf(seededPage, 'P.1'), 'completed');
     assert.equal(await stateOf(seededPage, 'P.2'), 'current');
     assert.equal(await stateOf(seededPage, 'P.2.5'), 'available');
-    assert.equal(await stateOf(seededPage, 'P.3'), 'locked');
+    assert.equal(await stateOf(seededPage, 'P.3'), 'available');
     // The capstone lives on the last image; the rail names every district, so this is one click.
     await jumpToDistrict(seededPage, 20, LAST);
     assert.equal(await stateOf(seededPage, LAST), 'completed', 'progress reaches the final phase');
@@ -383,7 +394,7 @@ async function main() {
     await phone.close();
 
     console.log('[PASS] Learning Path: all 97 lessons in order, 21 district chips, map jump to the ' +
-      'capstone, four states, preview/Start/Back, locked prerequisites, and phone parity');
+      'capstone, three states, preview/Start/Back, no gates, and phone parity');
   } finally {
     await browser.close();
     if (ownServer) await ownServer.viteServer.close();
