@@ -97,8 +97,10 @@ export function usePredictGate({
     }, 400);
   };
 
+  const lastCodeRef = useRef<string>('');
   const requestRun = (sourceCode: string, lesson: PythonLessonItem = currentLesson) => {
     if (isRunning) return;
+    lastCodeRef.current = sourceCode;
     // The gate asks what the *lesson* will print. A page's snippet is not the lesson, and a guess
     // about a loop the reader has not read yet is a quiz nobody asked for.
     if (scratchRef.current) {
@@ -154,9 +156,11 @@ export function usePredictGate({
       })
     );
     setHeld(null);
-    // A run was waiting on the answer, so it goes now; a prediction made from the toolbar (no run
-    // held) is just filed.
-    if (pending) void runPythonCode(pending.code, lesson);
+    // A run was waiting on the answer, so it goes now. A gate opened without one (the toolbar's
+    // Predict, or a pane restored into this state) still runs the code the learner pressed Run for:
+    // filing a guess and executing nothing is the run silently doing nothing at all.
+    const code = pending?.code ?? lastCodeRef.current;
+    if (code) void runPythonCode(code, lesson);
   };
 
   /** Skip is a recorded decision, not a loophole: nothing is blocked, and "skipped" is stored. */
@@ -180,7 +184,8 @@ export function usePredictGate({
       })
     );
     setHeld(null);
-    if (pending) void runPythonCode(pending.code, lesson);
+    const code = pending?.code ?? lastCodeRef.current;
+    if (code) void runPythonCode(code, lesson);
   };
 
   /**
