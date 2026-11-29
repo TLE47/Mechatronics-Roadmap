@@ -391,12 +391,14 @@ async function editorHasFocus(page) {
  * Record the shell's own rect every frame while `action` opens or folds it. The promise is created
  * before the touch, so the first frame is the position the finger found, not the one it left.
  *
- * `settleState` keeps the tape running for 250 ms after the shell reaches the state it was heading
- * for — a quarter second longer than its 200 ms transition — so the last frame is the destination,
- * not a frame on the way. A fixed 520 ms window alone read the last frame mid-slide on a loaded CI
- * runner (`the editor keyboard folding: settled at 831.9px, not 851.0px`) and failed a fold that
- * had already measured correctly locally. The destination is still judged exactly, and a shell
- * that never arrives still fails at the 2.5 s bound.
+ * `settleState` keeps the tape running after the shell reaches the state it was heading for — longer
+ * than its 200 ms transition — so the last frame is the destination, not a frame on the way. A fixed
+ * 520 ms window alone read the last frame mid-slide on a loaded CI runner (`the editor keyboard
+ * folding: settled at 831.9px, not 851.0px`), and a 250 ms settle still stopped 210 px short on a
+ * shard running at half speed (`settled at 640.5px, not 851.3px`): the class flips before the
+ * painted transition starts, and a stalled main thread can stretch that gap. The window is 600 ms
+ * now. The destination is still judged exactly, and a shell that never arrives still fails at the
+ * 4 s bound.
  */
 function recordKeyboardFrames(page, testId, duration, settleState = null) {
   return page.evaluate(
@@ -418,9 +420,9 @@ function recordKeyboardFrames(page, testId, duration, settleState = null) {
             visibility: getComputedStyle(shell).visibility,
           });
           if (state === settleState && enteredAt === null) enteredAt = now;
-          const settled = enteredAt !== null && now - enteredAt >= 250;
+          const settled = enteredAt !== null && now - enteredAt >= 600;
           const elapsed = now - started;
-          if (elapsed < duration || (settleState !== null && !settled && elapsed < 2500)) {
+          if (elapsed < duration || (settleState !== null && !settled && elapsed < 4000)) {
             requestAnimationFrame(tick);
           } else resolve(frames);
         };
