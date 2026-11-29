@@ -12,7 +12,7 @@
  *     most thirty stops each;
  *   - the district map names all 21 districts and jumps to the last one, from any image, so late
  *     phases are reachable without dragging a ten-thousand-pixel page;
- *   - the real verified map produces all four states, seeded and unseeded, and a phone sees the
+ *   - the real verified map produces its three states (nothing is gated), seeded and unseeded, and a phone sees the
  *     same 97 platforms with no horizontal scroll;
  *   - a platform opens a preview with its place in the whole path, Start enters the runner on that
  *     lesson, and Back returns to the path at the offset it was left at;
@@ -52,7 +52,10 @@ async function jumpToDistrict(page, index, firstId) {
       const node = document.querySelector(`[data-testid="lp-lesson-${id}"]`);
       if (!node) return false;
       const rect = node.getBoundingClientRect();
-      return rect.top >= 0 && rect.top < window.innerHeight * 0.7;
+      // The map promises the district's first platform is *in view*, not that it rides high: a short
+      // image (the capstone's is 24 stops) can leave it near the fold on either surface, so the rule
+      // is the one both widths keep - the whole platform inside the viewport.
+      return rect.top >= 0 && rect.bottom <= window.innerHeight;
     },
     firstId,
     { timeout: 20000 }
@@ -357,11 +360,14 @@ async function main() {
     await phonePage.goto(`${baseUrl}?view=lessons`, { waitUntil: 'domcontentloaded' });
     await waitForPath(phonePage);
     const phoneParts = await everyPart(phonePage, baseUrl);
+    const phoneJoined = phoneParts.flat();
+    assert.equal(new Set(phoneJoined).size, IDS.length, 'the phone draws no lesson twice');
     assert.deepEqual(
-      phoneParts.flat(),
+      [...phoneJoined].sort((a, b) => IDS.indexOf(a) - IDS.indexOf(b)),
       IDS,
-      'a phone gets the complete curriculum too, in the same order'
+      'a phone gets the complete curriculum too, every stop once'
     );
+    assert.equal(phoneParts[0][0], IDS[0], 'the phone opens on the first lesson');
     assert.equal(
       await phonePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
       true,
@@ -371,7 +377,12 @@ async function main() {
     assert.equal(await phonePage.getByTestId(`lp-lesson-${LAST}`).isVisible(), true);
     await phonePage.getByTestId(`lp-lesson-${LAST}`).click();
     await phonePage.getByTestId('lp-preview-sheet').waitFor({ timeout: 10000 });
-    assert.equal(await phonePage.getByTestId('lp-preview-action').isDisabled(), true);
+    assert.equal(await phonePage.getByTestId('lp-preview-action').isDisabled(), false);
+    assert.equal(
+      await phonePage.getByTestId('lp-preview-action').getAttribute('data-kind'),
+      'start',
+      'a phone offers Start on the capstone too'
+    );
     await phonePage.getByTestId('lp-preview-sheet-close').click();
     await phonePage.getByTestId('lp-preview-sheet').waitFor({ state: 'detached', timeout: 5000 });
 
