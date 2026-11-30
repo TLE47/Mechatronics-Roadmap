@@ -224,6 +224,23 @@ export const LINK_HISTORY: LinkHistoryPoint[] = [
       "SERVER_ERROR": 0,
       "UNREACHABLE": 6
     }
+  },
+  {
+    "date": "2026-11-30T17:31:07+00:00",
+    "urls": 608,
+    "served": 571,
+    "notChecked": 37,
+    "failed": 0,
+    "blocked": 31,
+    "unreachable": 6,
+    "serverError": 0,
+    "verdicts": {
+      "BLOCKED": 31,
+      "FAIL": 0,
+      "PASS": 571,
+      "SERVER_ERROR": 0,
+      "UNREACHABLE": 6
+    }
   }
 ];
 
@@ -247,7 +264,7 @@ export interface LatestLinkReport {
 
 /** Null only for a run recorded before the checker added structured report rows. */
 export const LATEST_LINK_REPORT: LatestLinkReport | null = {
-  "date": "2026-11-23T16:35:34+00:00",
+  "date": "2026-11-30T17:31:07+00:00",
   "totalUrls": 608,
   "hardFailures": [],
   "notChecked": [
@@ -282,14 +299,6 @@ export const LATEST_LINK_REPORT: LatestLinkReport | null = {
     },
     {
       "url": "https://doi.org/10.1002/9781119505730",
-      "reason": "BLOCKED (403)",
-      "sources": [
-        "00-foundations/README.md",
-        "resources/textbooks-and-papers.md"
-      ]
-    },
-    {
-      "url": "https://doi.org/10.3390/technologies14020081",
       "reason": "BLOCKED (403)",
       "sources": [
         "00-foundations/README.md",
@@ -539,134 +548,134 @@ export interface HostRecurrence {
 }
 
 /** Runs whose record carried its unverified URL list; older rows cannot contribute. */
-export const HOST_RECURRENCE_RUNS: number = 11;
+export const HOST_RECURRENCE_RUNS: number = 12;
 
 export const HOST_RECURRENCE: HostRecurrence[] = [
   {
     "host": "sciencedirect.com",
-    "runs": 11,
+    "runs": 12,
     "urls": 4,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "analog.com",
-    "runs": 11,
+    "runs": 12,
     "urls": 3,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "ctms.engin.umich.edu",
-    "runs": 11,
+    "runs": 12,
     "urls": 2,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
-  },
-  {
-    "host": "doi.org",
-    "runs": 11,
-    "urls": 2,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "mathworks.com",
-    "runs": 11,
+    "runs": 12,
     "urls": 2,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "raspberrypi.com",
-    "runs": 11,
+    "runs": 12,
     "urls": 2,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "advanced.onlinelibrary.wiley.com",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "dl.acm.org",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
+  },
+  {
+    "host": "doi.org",
+    "runs": 12,
+    "urls": 1,
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "elmerfem.org",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "iso.org",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "journals.sagepub.com",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "maxongroup.com",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "mitpress.mit.edu",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "ngspice.sourceforge.io",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "onlinelibrary.wiley.com",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "rug.nl",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "sapien.ucsd.edu",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "science.org",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "w3.org",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "wiki.linuxfoundation.org",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "ww1.microchip.com",
-    "runs": 11,
+    "runs": 12,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "st.com",
@@ -694,21 +703,21 @@ export const HOST_RECURRENCE: HostRecurrence[] = [
   },
   {
     "host": "reddit.com",
-    "runs": 7,
+    "runs": 8,
     "urls": 3,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "en.cppreference.com",
-    "runs": 7,
+    "runs": 8,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "summerschool.stiff-project.org",
-    "runs": 7,
+    "runs": 8,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "fbsbook.org",
@@ -724,9 +733,9 @@ export const HOST_RECURRENCE: HostRecurrence[] = [
   },
   {
     "host": "telesens.co",
-    "runs": 3,
+    "runs": 4,
     "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
+    "lastSeen": "2026-11-30T17:31:07+00:00"
   },
   {
     "host": "learn.sparkfun.com",
@@ -753,22 +762,22 @@ export const HOST_RECURRENCE: HostRecurrence[] = [
     "lastSeen": "2026-10-19T22:24:26+00:00"
   },
   {
+    "host": "blender.org",
+    "runs": 2,
+    "urls": 1,
+    "lastSeen": "2026-11-30T17:31:07+00:00"
+  },
+  {
+    "host": "pi.website",
+    "runs": 2,
+    "urls": 1,
+    "lastSeen": "2026-11-30T17:31:07+00:00"
+  },
+  {
     "host": "ieee-ies.org",
     "runs": 2,
     "urls": 0,
     "lastSeen": "2026-11-09T14:28:47+00:00"
-  },
-  {
-    "host": "blender.org",
-    "runs": 1,
-    "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
-  },
-  {
-    "host": "pi.website",
-    "runs": 1,
-    "urls": 1,
-    "lastSeen": "2026-11-23T16:35:34+00:00"
   },
   {
     "host": "cs.stanford.edu",
