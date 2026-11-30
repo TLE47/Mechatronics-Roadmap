@@ -116,6 +116,10 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   onOpenRunner,
 }) => {
   const phone = useMediaQuery(PHONE_VIEWPORT_QUERY);
+  // The short half of the phone query: a phone on its side is wider than 767 px, so the path's
+  // phone styles are keyed on the same query the shell uses. Landscape is a phone too, but its
+  // frame is the viewport, so the trail scrolls inside the map instead of the document.
+  const landscape = useMediaQuery('(max-height: 500px) and (pointer: coarse) and (orientation: landscape)');
   const [lastLessonId] = useState<string | null>(() => {
     try {
       return readLastLessonId();
@@ -172,6 +176,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   // The archipelago needs the pixel width it will be drawn into. Measure once, then follow resizes:
   // the platforms and landmarks are pixels, so an island cannot be a percentage of anything.
   const worldRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<HTMLDivElement | null>(null);
   const [worldWidth, setWorldWidth] = useState(0);
   const [viewportWidth, setViewportWidth] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -585,7 +590,10 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
     if (y <= 0) return;
     let inner = 0;
     const outer = requestAnimationFrame(() => {
-      inner = requestAnimationFrame(() => window.scrollTo(0, y));
+      inner = requestAnimationFrame(() => {
+        if (landscape && mapRef.current) mapRef.current.scrollTop = y;
+        else window.scrollTo(0, y);
+      });
     });
     return () => {
       cancelAnimationFrame(outer);
@@ -647,18 +655,23 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   // re-render ninety-seven platforms to move three background images.
   useEffect(() => {
     let frame = 0;
+    // Landscape gives the map its own scroller (`.lp-map-viewport`); portrait and desktop keep the
+    // document as the scroller. One set of numbers, whichever box is moving.
+    const host = landscape ? mapRef.current : null;
     const measure = () => {
       frame = 0;
+      const frameTop = host ? host.getBoundingClientRect().top : 0;
+      const frameHeight = host ? host.clientHeight : window.innerHeight;
       const element = worldRef.current;
       if (element) {
         const box = element.getBoundingClientRect();
-        const travel = Math.max(1, box.height - window.innerHeight);
-        const pin = Math.min(Math.max(-box.top, 0), travel);
+        const travel = Math.max(1, box.height - frameHeight);
+        const pin = Math.min(Math.max(frameTop - box.top, 0), travel);
         element.style.setProperty('--lp-pin', `${pin.toFixed(1)}px`);
         // The artwork must cover exactly the band the measured crop sees: the world box clipped to
         // the viewport. Sizing it to the full world height stretches it by (worldH / bandH) and the
         // 48x27 cells stop lining up with the sample — 56.4 edge instead of 91.6.
-        const band = Math.max(1, Math.min(box.height, window.innerHeight - box.top));
+        const band = Math.max(1, Math.min(box.height, frameTop + frameHeight - box.top));
         element.style.setProperty('--lp-band', `${band.toFixed(1)}px`);
         element.style.setProperty('--lp-progress', (pin / travel).toFixed(4));
         // The same number drives the camera and the canvas's pin, so the 3D ground and the DOM
@@ -669,11 +682,13 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
       let next = 0;
       world.islands.forEach((island, index) => {
         const band = bandRefs.current.get(String(index));
-        if (band && band.getBoundingClientRect().top <= 170) next = index;
+        if (band && band.getBoundingClientRect().top <= frameTop + 170) next = index;
       });
-      // The last island cannot reach the sticky strip: the document ends beneath it. At the
-      // bottom of the page the final district is the one on screen, by definition.
-      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 8) {
+      // The last island cannot reach the top of the frame: the map ends beneath it. At the bottom
+      // of the scroller the final district is the one on screen, by definition.
+      const scrolled = host ? host.scrollTop : window.scrollY;
+      const bottom = host ? host.scrollHeight : document.documentElement.scrollHeight;
+      if (scrolled + frameHeight >= bottom - 8) {
         next = Math.max(0, pageDistricts.length - 1);
       }
       setActiveDistrict((prev) => (prev === next ? prev : next));
@@ -683,13 +698,15 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
+    host?.addEventListener('scroll', onScroll, { passive: true });
     measure();
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
+      host?.removeEventListener('scroll', onScroll);
     };
-  }, [world, pageDistricts.length, phone]);
+  }, [world, pageDistricts.length, phone, landscape]);
 
   const select = (node: PathNode) => {
     setSelectedId(node.lesson.id);
@@ -727,6 +744,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
       setPageIndex(part);
       setActiveDistrict(Math.max(0, globalIndex - (pageFirst[part] ?? 0)));
       setAllDistricts(false);
+      if (landscape && mapRef.current) mapRef.current.scrollTop = 0;
       window.scrollTo({ top: 0, behavior: 'auto' });
       // The platforms of the image being turned to do not exist yet, so the scroll waits for the
       // first one to be placed rather than racing the render that is about to draw it.
@@ -933,103 +951,105 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
         </div>
       </nav>
 
-      <div
-        ref={worldRef}
-        className="lp-world"
-        data-testid="lp-world"
-        data-stage={stage3d ? '3d' : '2d'}
-        style={
-          phone
-            ? { width: `${world.width}px`, height: `${world.height}px`, zoom: camera }
-            : { height: `${world.height}px` }
-        }
-      >
-        <canvas ref={canvasRef} className="lp-stage3d" aria-hidden="true" />
-        <PathBackdrop />
-        {plateArt ? (
-          <img className="lp-plate-drawn" src={plateArt} alt="" aria-hidden="true" />
-        ) : (
-          <span className="lp-plate-base" aria-hidden="true" />
-        )}
-        {/* One painting per track, laid over the ground plate and under the road, so each stretch of
-            the map has its own ground and no single picture carries every stop. */}
-        <canvas ref={routeRef} className="lp-stage3d lp-stage-route" aria-hidden="true" />
-
-        <svg
-          className="lp-road"
-          viewBox={`0 0 ${world.width} ${world.height}`}
-          preserveAspectRatio="none"
-          aria-hidden="true"
+      <div ref={mapRef} className="lp-map-viewport" data-testid="lp-map-viewport">
+        <div
+          ref={worldRef}
+          className="lp-world"
+          data-testid="lp-world"
+          data-stage={stage3d ? '3d' : '2d'}
+          style={
+            phone
+              ? { width: `${world.width}px`, height: `${world.height}px`, zoom: camera }
+              : { height: `${world.height}px` }
+          }
         >
-          <path className="lp-road-glow" d={world.road} vectorEffect="non-scaling-stroke" />
-          <path className="lp-road-curb" d={world.road} vectorEffect="non-scaling-stroke" />
-          <path className="lp-road-bed" d={world.road} vectorEffect="non-scaling-stroke" />
-          <path className="lp-road-line" d={world.road} vectorEffect="non-scaling-stroke" />
-        </svg>
+          <canvas ref={canvasRef} className="lp-stage3d" aria-hidden="true" />
+          <PathBackdrop />
+          {plateArt ? (
+            <img className="lp-plate-drawn" src={plateArt} alt="" aria-hidden="true" />
+          ) : (
+            <span className="lp-plate-base" aria-hidden="true" />
+          )}
+          {/* One painting per track, laid over the ground plate and under the road, so each stretch of
+              the map has its own ground and no single picture carries every stop. */}
+          <canvas ref={routeRef} className="lp-stage3d lp-stage-route" aria-hidden="true" />
 
-        {world.islands.map((island) => (
-          <div
-            key={`${island.key}-${island.index}`}
-            ref={(element) => {
-              if (element) bandRefs.current.set(String(island.index), element);
-              else bandRefs.current.delete(String(island.index));
-            }}
-            className="lp-island"
-            data-region={island.region}
-            data-theme={districtTheme(island.key, island.region)}
-            data-active={activeDistrict === island.index ? 'true' : 'false'}
-            data-preferred={island.labelAnchor}
-            data-label-at={`${island.labelAt.x},${island.labelAt.y}`}
-            data-testid={`lp-band-${island.index}`}
-            style={
-              {
-                left: `${island.left}px`,
-                top: `${island.top}px`,
-                width: `${island.w}px`,
-                height: `${island.h}px`,
-                '--lp-label-x': `${island.labelAt.x}px`,
-                '--lp-label-y': `${island.labelAt.y}px`,
-              } as React.CSSProperties
-            }
+          <svg
+            className="lp-road"
+            viewBox={`0 0 ${world.width} ${world.height}`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
           >
-            <span className="lp-island-slab" aria-hidden="true" />
-            <span className="lp-island-top" aria-hidden="true" />
-            <span className="lp-band-label" aria-hidden="true">
-              <span className="lp-band-number">
-                {String(island.index + 1).padStart(2, '0')}
+            <path className="lp-road-glow" d={world.road} vectorEffect="non-scaling-stroke" />
+            <path className="lp-road-curb" d={world.road} vectorEffect="non-scaling-stroke" />
+            <path className="lp-road-bed" d={world.road} vectorEffect="non-scaling-stroke" />
+            <path className="lp-road-line" d={world.road} vectorEffect="non-scaling-stroke" />
+          </svg>
+
+          {world.islands.map((island) => (
+            <div
+              key={`${island.key}-${island.index}`}
+              ref={(element) => {
+                if (element) bandRefs.current.set(String(island.index), element);
+                else bandRefs.current.delete(String(island.index));
+              }}
+              className="lp-island"
+              data-region={island.region}
+              data-theme={districtTheme(island.key, island.region)}
+              data-active={activeDistrict === island.index ? 'true' : 'false'}
+              data-preferred={island.labelAnchor}
+              data-label-at={`${island.labelAt.x},${island.labelAt.y}`}
+              data-testid={`lp-band-${island.index}`}
+              style={
+                {
+                  left: `${island.left}px`,
+                  top: `${island.top}px`,
+                  width: `${island.w}px`,
+                  height: `${island.h}px`,
+                  '--lp-label-x': `${island.labelAt.x}px`,
+                  '--lp-label-y': `${island.labelAt.y}px`,
+                } as React.CSSProperties
+              }
+            >
+              <span className="lp-island-slab" aria-hidden="true" />
+              <span className="lp-island-top" aria-hidden="true" />
+              <span className="lp-band-label" aria-hidden="true">
+                <span className="lp-band-number">
+                  {String(island.index + 1).padStart(2, '0')}
+                </span>
+                <span className="lp-band-name">{island.label}</span>
+                <span className="lp-band-count">
+                  {island.done}/{island.count}
+                </span>
               </span>
-              <span className="lp-band-name">{island.label}</span>
-              <span className="lp-band-count">
-                {island.done}/{island.count}
-              </span>
-            </span>
-            {island.nodes.map((point) => {
-              // A plateau owns stops that are scattered through the curriculum, so the node carries
-              // its own index rather than the slab assuming a contiguous run.
-              const node = nodes[point.lesson];
-              if (!node) return null;
-              return (
-                <LessonNode
-                  key={node.lesson.id}
-                  node={node}
-                  total={nodes.length}
-                  theme={districtTheme(node.district, node.region)}
-                  x={point.x}
-                  y={point.y}
-                  selected={selectedId === node.lesson.id}
-                  labelShift={clampLabelShift(island.left + point.x + 22, world.width)}
-                  labelSide={phone ? labelSides.get(point.lesson) : undefined}
-                  hideLabel={selectedId !== null && selectedId !== node.lesson.id}
-                  onSelect={select}
-                  registerButton={(lessonId, element) => {
-                    if (element) nodeRefs.current.set(lessonId, element);
-                    else nodeRefs.current.delete(lessonId);
-                  }}
-                />
-              );
-            })}
-          </div>
-        ))}
+              {island.nodes.map((point) => {
+                // A plateau owns stops that are scattered through the curriculum, so the node carries
+                // its own index rather than the slab assuming a contiguous run.
+                const node = nodes[point.lesson];
+                if (!node) return null;
+                return (
+                  <LessonNode
+                    key={node.lesson.id}
+                    node={node}
+                    total={nodes.length}
+                    theme={districtTheme(node.district, node.region)}
+                    x={point.x}
+                    y={point.y}
+                    selected={selectedId === node.lesson.id}
+                    labelShift={clampLabelShift(island.left + point.x + 22, world.width)}
+                    labelSide={phone ? labelSides.get(point.lesson) : undefined}
+                    hideLabel={selectedId !== null && selectedId !== node.lesson.id}
+                    onSelect={select}
+                    registerButton={(lessonId, element) => {
+                      if (element) nodeRefs.current.set(lessonId, element);
+                      else nodeRefs.current.delete(lessonId);
+                    }}
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </div>
       </div>
 
       <footer className="lp-foot">

@@ -438,6 +438,113 @@ async function main() {
       );
       assert.equal(fit.outside, 0, `at ${width} px ${fit.outside} name plates leave the frame`);
     }
+    // Landscape is a phone too. The same map, plaques and plates, but the frame is the screen and
+    // the trail scrolls inside the map instead of the document: no page scroll in either
+    // direction, nothing clipped by the frame, and the controls still in one row. 844x390 and
+    // 932x430 are the two iPhone landscape sizes; 740x360 is the tightest case.
+    for (const { width, height } of [
+      { width: 844, height: 390 },
+      { width: 932, height: 430 },
+      { width: 740, height: 360 },
+    ]) {
+      await phonePage.setViewportSize({ width, height });
+      await phonePage.waitForFunction(
+        ({ w, h }) => {
+          const map = document.querySelector('[data-testid="lp-map-viewport"]');
+          if (!map) return false;
+          const box = map.getBoundingClientRect();
+          return Math.abs(box.width - w) <= 1.5 && box.height >= h - 165;
+        },
+        { w: width, h: height },
+        { timeout: 10000 }
+      );
+      const wide = await phonePage.evaluate(() => {
+        const map = document.querySelector('[data-testid="lp-map-viewport"]');
+        const box = map.getBoundingClientRect();
+        const world = document.querySelector('[data-testid="lp-world"]').getBoundingClientRect();
+        const plates = [...document.querySelectorAll('.lp-label')].map((label) =>
+          label.getBoundingClientRect()
+        );
+        const markers = [...document.querySelectorAll('.lp-node .lp-marker')].map((marker) =>
+          marker.getBoundingClientRect()
+        );
+        const first = document.querySelector('.lp-node').getBoundingClientRect();
+        const bar = document.querySelector('.lp-map-bar').getBoundingClientRect();
+        return {
+          frameLeft: Math.round(box.left),
+          frameRight: Math.round(box.right),
+          frameHeight: Math.round(box.height),
+          world: Math.round(world.width),
+          inner: window.innerWidth,
+          innerH: window.innerHeight,
+          scrollW: document.documentElement.scrollWidth,
+          scrollH: document.documentElement.scrollHeight,
+          scrollTop: map.scrollTop,
+          scrollable: map.scrollHeight > map.clientHeight + 8,
+          barRight: Math.round(bar.right),
+          barHeight: Math.round(bar.height),
+          platesOut: plates.filter((plate) => plate.left < -1 || plate.right > window.innerWidth + 1)
+            .length,
+          markersOut: markers.filter(
+            (marker) => marker.left < -1 || marker.right > window.innerWidth + 1
+          ).length,
+          firstInside: first.top >= box.top - 1 && first.bottom <= box.bottom + 1,
+          pageFooters: [...document.querySelectorAll('footer:not(.lp-foot)')].filter(
+            (footer) => getComputedStyle(footer).display !== 'none'
+          ).length,
+        };
+      });
+      const at = `${width}x${height}`;
+      assert.ok(
+        wide.frameLeft >= -1 && wide.frameRight <= wide.inner + 1,
+        `at ${at} the map frame is ${wide.frameLeft}..${wide.frameRight}, not the ${wide.inner} px screen`
+      );
+      assert.ok(
+        wide.frameHeight >= wide.innerH - 165,
+        `at ${at} the map is only ${wide.frameHeight} px of ${wide.innerH}`
+      );
+      assert.ok(
+        Math.abs(wide.world - wide.inner) <= 1.5,
+        `at ${at} the map world is ${wide.world} px, not the ${wide.inner} px frame`
+      );
+      assert.ok(
+        wide.scrollW <= wide.inner + 1 && wide.scrollH <= wide.innerH + 1,
+        `at ${at} the page scrolls (${wide.scrollW}x${wide.scrollH} > ${wide.inner}x${wide.innerH})`
+      );
+      assert.equal(wide.scrollTop, 0, `at ${at} the map does not open at the top of the trail`);
+      assert.ok(wide.scrollable, `at ${at} the trail does not scroll inside the map`);
+      assert.equal(wide.platesOut, 0, `at ${at} ${wide.platesOut} name plates leave the frame`);
+      assert.equal(wide.markersOut, 0, `at ${at} ${wide.markersOut} plaques leave the frame`);
+      assert.ok(wide.firstInside, `at ${at} the first stop is clipped by the frame`);
+      assert.ok(
+        wide.barRight <= wide.inner + 1 && wide.barHeight <= 56,
+        `at ${at} the map controls spill out of the frame (${wide.barRight} px, ${wide.barHeight} px tall)`
+      );
+      assert.equal(wide.pageFooters, 0, `at ${at} the page footer takes the bottom of the frame`);
+
+      // The trail is what moves: scrolling the map leaves the document where it was, scrolled
+      // nowhere, so a short screen can travel the whole path without the page sliding under it.
+      await phonePage.evaluate(() => {
+        document.querySelector('[data-testid="lp-map-viewport"]').scrollTop = 700;
+      });
+      await phonePage.waitForTimeout(400);
+      const moved = await phonePage.evaluate(() => ({
+        scrollTop: Math.round(document.querySelector('[data-testid="lp-map-viewport"]').scrollTop),
+        pageY: Math.round(window.scrollY),
+        scrollH: document.documentElement.scrollHeight,
+        innerH: window.innerHeight,
+      }));
+      assert.ok(moved.scrollTop > 100, `at ${at} the map did not scroll (${moved.scrollTop})`);
+      assert.equal(moved.pageY, 0, `at ${at} scrolling the map moved the page too`);
+      assert.ok(
+        moved.scrollH <= moved.innerH + 1,
+        `at ${at} scrolling the map grew the page to ${moved.scrollH}`
+      );
+      await phonePage.evaluate(() => {
+        document.querySelector('[data-testid="lp-map-viewport"]').scrollTop = 0;
+      });
+    }
+
     await phonePage.setViewportSize({ width: 390, height: 844 });
     await phonePage.waitForFunction(
       () => {
