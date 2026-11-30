@@ -30,28 +30,56 @@ function loadCity(): Promise<HTMLImageElement | null> {
   return city;
 }
 
+/**
+ * Paint the plate straight into the page's own canvas.
+ *
+ * This used to be a detached canvas encoded with `toBlob('image/png')`, then shown as an object
+ * URL. On a phone that was a 2,215 x 5,826 surface — 12.9 MP — which Chrome spent **7.3 s**
+ * turning into a 14.5 MB PNG that took another 1.4 s to decode: the map sat on its placeholder for
+ * ten seconds before the road and the city arrived. Drawing into an on-page canvas removes the
+ * encode, the blob and the decode, and painting for the screen instead of the world removes most
+ * of the pixels.
+ */
 export async function paintPlate({
   world,
   band,
   compact,
   scale = 1,
+  displayWidth = 0,
+  pixelRatio = 1,
+  canvas,
 }: {
   world: Archipelago;
   band: number;
   compact: boolean;
   /** World px per displayed px: the phone world is wider than its frame. */
   scale?: number;
-}): Promise<Blob | null> {
+  /** The plate's rendered width in CSS px (zoom included), and the device pixel ratio. */
+  displayWidth?: number;
+  pixelRatio?: number;
+  /** The element in the map to paint into. */
+  canvas: HTMLCanvasElement;
+}): Promise<boolean> {
   void band;
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(world.width));
-  canvas.height = Math.max(1, Math.round(world.height));
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  const w = canvas.width;
-  const h = canvas.height;
-
+  const w = Math.max(1, Math.round(world.width));
+  const h = Math.max(1, Math.round(world.height));
+  // Load first, resize second: resizing clears the surface, and a cleared plate over the loaded
+  // placeholder is a flash of nothing at all.
   const image = await loadCity();
+  // Paint for the screen, not for the world. A phone world is ~3x wider than the frame it is
+  // zoomed into, so drawing 1,200 x 5,826 and showing it at 390 x 1,893 spent 9.5x the pixels for
+  // detail no eye can resolve. One and a half device pixels per screen pixel keeps the city's
+  // thin neon edges smooth (a strict 1:1 plate measured 1.7 points rougher against the reference);
+  // two is the cap, where phones with a very high density stop telling the difference.
+  const target = displayWidth > 0 ? displayWidth * Math.max(1.5, Math.min(pixelRatio, 2)) : w;
+  const resolution = Math.max(0.25, Math.min(1, target / w));
+  canvas.width = Math.max(1, Math.round(w * resolution));
+  canvas.height = Math.max(1, Math.round(h * resolution));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return false;
+  // Every coordinate below stays in world px; the transform maps them onto the painted pixels.
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+  const deviceY = canvas.height / h;
   if (image) {
     const fitH = w / (image.width / image.height);
     if (h > fitH * 1.5) {
@@ -61,14 +89,18 @@ export async function paintPlate({
       // the 1392x752 source, stretched 347 -> 1200 across (3.46x) and 752 -> 2412 down (3.21x); at
       // the 0.325 camera that is 390x784 on screen, the whole frozen band, not 347*0.325 (113 px).
       const cropW = image.width * (347 / 1392);
-      const band = Math.max(1, Math.min(PHONE_PLATE_HEIGHT, h));
+      // The band is measured in painted pixels, and every tile boundary is rounded in that space,
+      // so two bands cannot leave a hairline of background between them.
+      const bandWorld = Math.max(1, Math.min(PHONE_PLATE_HEIGHT, h));
+      const bandPixels = Math.max(1, Math.round(bandWorld * deviceY));
       // Bake the strip and its vignette once. Flipping the finished band keeps both the picture and
       // the darkening continuous across every seam, so the repeat reads as one long city.
       const tile = document.createElement('canvas');
-      tile.width = w;
-      tile.height = band;
+      tile.width = canvas.width;
+      tile.height = bandPixels;
       const tctx = tile.getContext('2d');
-      if (!tctx) return null;
+      if (!tctx) return false;
+      tctx.setTransform(tile.width / w, 0, 0, tile.height / bandWorld, 0, 0);
       tctx.drawImage(
         image,
         (image.width - cropW) / 2,
@@ -78,25 +110,25 @@ export async function paintPlate({
         0,
         0,
         w,
-        band
+        bandWorld
       );
-      const tileFade = tctx.createLinearGradient(0, 0, 0, band);
+      const tileFade = tctx.createLinearGradient(0, 0, 0, bandWorld);
       tileFade.addColorStop(0, 'rgba(4,7,16,0.06)');
       tileFade.addColorStop(0.32, 'rgba(4,7,16,0.01)');
       tileFade.addColorStop(0.72, 'rgba(4,7,16,0.02)');
       tileFade.addColorStop(1, 'rgba(4,7,16,0.14)');
       tctx.fillStyle = tileFade;
-      tctx.fillRect(0, 0, w, band);
-      for (let top = 0, flip = false; top < h; top += band, flip = !flip) {
-        const room = Math.min(band, h - top);
+      tctx.fillRect(0, 0, w, bandWorld);
+      for (let top = 0, flip = false; top < canvas.height; top += bandPixels, flip = !flip) {
+        const room = Math.min(bandPixels, canvas.height - top);
         // The seam takes the previous band's bottom edge: a flipped band starts from its own bottom.
-        const sy = flip ? band - room : 0;
+        const sy = flip ? bandPixels - room : 0;
         ctx.save();
         // A flipped band is drawn downward from its own top edge: translate past the room it fills,
         // then flip the axis, or the tile lands back over the band above and leaves a black gap.
-        ctx.translate(0, flip ? top + room : top);
+        ctx.translate(0, flip ? (top + room) / deviceY : top / deviceY);
         if (flip) ctx.scale(1, -1);
-        ctx.drawImage(tile, 0, sy, w, room, 0, 0, w, room);
+        ctx.drawImage(tile, 0, sy, tile.width, room, 0, 0, w, room / deviceY);
         ctx.restore();
       }
     } else {
@@ -133,9 +165,7 @@ export async function paintPlate({
   const road = new Path2D(world.road);
   paintRoad(ctx, road, compact, scale);
 
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), 'image/png');
-  });
+  return true;
 }
 
 /** The road along the learning path: wide dark deck, neon kerb lines, plazas on the chips. */
