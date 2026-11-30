@@ -80,6 +80,13 @@ interface LearningPathPageProps {
 const STATES: PathState[] = ['completed', 'current', 'available', 'locked'];
 
 /**
+ * The phone camera in world px per screen px: the frozen 390 px capture's 1200 px world. It is a
+ * constant rather than a width, so the map's plaques, plates and type keep one physical size on
+ * every phone; the world is widened or narrowed to the screen instead of the screen being zoomed.
+ */
+const PHONE_WORLD_PER_PX = 1200 / 390;
+
+/**
  * One painting per track. The world still has a ground plate behind everything, but each plateau
  * lays its own image under its own stops, so a track reads as its own place on the map instead of
  * every chip standing on the same picture.
@@ -166,9 +173,13 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   // the platforms and landmarks are pixels, so an island cannot be a percentage of anything.
   const worldRef = useRef<HTMLDivElement | null>(null);
   const [worldWidth, setWorldWidth] = useState(0);
+  const [viewportWidth, setViewportWidth] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
   useEffect(() => {
-    const update = () => setViewportHeight(window.innerHeight);
+    const update = () => {
+      setViewportWidth(window.innerWidth);
+      setViewportHeight(window.innerHeight);
+    };
     update();
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
@@ -184,31 +195,54 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
     return () => observer.disconnect();
   }, []);
 
+  // The phone camera never changes: every screen shows the same slice of city at the same scale,
+  // 1200 world px to 390 screen px, so a 320 px phone and a 430 px one both get a 43 px plaque to
+  // hit and the same 9.5 px name. Only the world's width follows the screen, which is what makes
+  // the trail fill the frame instead of being cut on a small phone or stranded on a large one.
+  const phoneWorldWidth = Math.max(320, Math.round((viewportWidth || 390) * PHONE_WORLD_PER_PX));
   const world = useMemo(
     () =>
       buildArchipelago(pageDistricts, {
-        // The phone map is built wide and then shown through a single camera zoom: a 390px world
-        // can only ever show one column of city, so the band has to exist before it is framed.
-        width: phone ? 1200 : worldWidth || 1200,
+        // The phone map is built at the screen's own width through one camera (`screen / 0.325`):
+        // a world no wider than the frame can never show the band it was frozen from, so the band
+        // exists in world space and the camera frames every phone from it.
+        width: phone ? phoneWorldWidth : worldWidth || 1200,
         compact: phone,
         // A phone part is a trail, not one screen: the world is 120 + 140 + 242 x (stops - 1) px
         // tall, so a 784 px band holds ten plaques at the 0.325 camera. This floor only keeps a
         // very short part a full band tall; the plate draws the frozen strip as its first band.
         minHeight: phone ? 2412 : viewportHeight,
       }),
-    [pageDistricts, worldWidth, phone, viewportHeight]
+    [pageDistricts, worldWidth, phone, phoneWorldWidth, viewportHeight]
   );
-  const camera = phone && world.width > 0 ? 390 / world.width : 1;
+  const camera =
+    phone && world.width > 0 ? Math.min(1, (viewportWidth || 390) / world.width) : 1;
 
   // The phone trail names every stop: the compact plate sits beside its plaque, and the side
-  // alternates down the map so the names weave with the road instead of stacking on one edge.
+  // alternates down the map so the names weave with the road instead of stacking on one edge. A
+  // stop near an edge takes the side that has room instead — the plate is 230 world px wide, so on
+  // a 320 px phone a right-hand name at the far right of the trail would be cut by the frame, while
+  // the opposite side is empty sky.
   const labelSides = useMemo(() => {
     const sides = new Map<number, 'left' | 'right'>();
     if (!phone) return sides;
+    // Plaque half, gap and the plate's own max width, all in world px (the phone camera is fixed).
+    const reach = 66 + 14 + 230;
+    const edge = 6;
     let index = 0;
     for (const island of world.islands) {
       for (const point of island.nodes) {
-        sides.set(point.lesson, index % 2 === 0 ? 'left' : 'right');
+        const alternate = index % 2 === 0 ? 'left' : 'right';
+        const fitsRight = point.x + reach <= world.width - edge;
+        const fitsLeft = point.x - reach >= edge;
+        sides.set(
+          point.lesson,
+          alternate === 'right' && !fitsRight && fitsLeft
+            ? 'left'
+            : alternate === 'left' && !fitsLeft && fitsRight
+              ? 'right'
+              : alternate
+        );
         index += 1;
       }
     }
