@@ -19,16 +19,26 @@ export const PHONE_PLATE_HEIGHT = 2412;
 let city: Promise<HTMLImageElement | null> | null = null;
 
 function loadCity(): Promise<HTMLImageElement | null> {
-  if (!city) {
-    city = new Promise((resolve) => {
-      const image = new Image();
-      image.onload = () => resolve(image);
-      image.onerror = () => resolve(null);
-      image.src = CITY_IMAGE;
-    });
-  }
+  if (city) return city;
+  if (typeof Image === 'undefined') return Promise.resolve(null);
+  city = new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = CITY_IMAGE;
+  });
   return city;
 }
+
+/**
+ * Start the plate's download with the page's own code, not with its first paint.
+ *
+ * The map cannot draw its plate until this one 108 kB JPEG has arrived, and the paint effect used
+ * to ask for it only after React had rendered the whole city and measured the world. Requesting it
+ * while this module is evaluated overlaps the download with that work — which on a cold visit is
+ * the difference between the city arriving with the map and arriving after it.
+ */
+if (typeof Image !== 'undefined') void loadCity();
 
 /**
  * Paint the plate straight into the page's own canvas.
