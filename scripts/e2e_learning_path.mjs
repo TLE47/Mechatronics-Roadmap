@@ -400,6 +400,53 @@ async function main() {
       true,
       'the path has no horizontal scroll on a phone'
     );
+
+    // A phone is not one width. The trail is built against the screen at a fixed camera, so every
+    // size gets the same plaques on a full-bleed city instead of the 390 px capture's slice of it:
+    // the original 320 px SE, a 360 px Android, and the 414/430 px large phones.
+    for (const width of [320, 360, 414, 430]) {
+      await phonePage.setViewportSize({ width, height: 740 });
+      await phonePage.waitForFunction(
+        (expected) => {
+          const world = document.querySelector('[data-testid="lp-world"]');
+          return Boolean(world) && Math.abs(world.getBoundingClientRect().width - expected) <= 1.5;
+        },
+        width,
+        { timeout: 10000 }
+      );
+      const fit = await phonePage.evaluate(() => {
+        const world = document.querySelector('[data-testid="lp-world"]').getBoundingClientRect();
+        const plates = [...document.querySelectorAll('.lp-label')].map((label) =>
+          label.getBoundingClientRect()
+        );
+        return {
+          left: Math.round(world.left),
+          right: Math.round(world.right),
+          inner: window.innerWidth,
+          scroll: document.documentElement.scrollWidth,
+          outside: plates.filter((plate) => plate.left < -1 || plate.right > window.innerWidth + 1)
+            .length,
+        };
+      });
+      assert.ok(
+        fit.left >= -1 && fit.right <= fit.inner + 1,
+        `at ${width} px the map is ${fit.left}..${fit.right}, not the ${fit.inner} px frame`
+      );
+      assert.ok(
+        fit.scroll <= fit.inner + 1,
+        `at ${width} px the page scrolls sideways (${fit.scroll} > ${fit.inner})`
+      );
+      assert.equal(fit.outside, 0, `at ${width} px ${fit.outside} name plates leave the frame`);
+    }
+    await phonePage.setViewportSize({ width: 390, height: 844 });
+    await phonePage.waitForFunction(
+      () => {
+        const world = document.querySelector('[data-testid="lp-world"]');
+        return Boolean(world) && Math.abs(world.getBoundingClientRect().width - window.innerWidth) <= 1.5;
+      },
+      undefined,
+      { timeout: 10000 }
+    );
     await jumpToDistrict(phonePage, 20, LAST, 'phone capstone');
     assert.equal(await phonePage.getByTestId(`lp-lesson-${LAST}`).isVisible(), true);
     await phonePage.getByTestId(`lp-lesson-${LAST}`).click();
