@@ -254,30 +254,40 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
     return sides;
   }, [world, phone]);
 
-  // The plate is redrawn per layout with the road painted into the image itself: the artwork at the
-  // visible band, then the world's own polyline stroked in the plate's palette. One image, sized to
-  // the world, so the painted road and the dashes are the same line at every width and scroll.
-  const [plateArt, setPlateArt] = useState<string | null>(null);
+  // The plate is redrawn per layout with the road painted into it: the artwork at the visible band,
+  // then the world's own polyline stroked in the plate's palette, so the painted road and the
+  // dashes are the same line at every width and scroll. It is drawn into the page's own canvas —
+  // the city and the road are on screen the moment the artwork is decoded, with no PNG/WebP
+  // encode, no blob URL and no second decode. One plate per geometry: a phone's address bar
+  // changes `innerHeight` while the map is already drawn, which rebuilt `world` and used to
+  // repaint the plate for nothing.
+  const plateRef = useRef<HTMLCanvasElement | null>(null);
+  const paintedKey = useRef('');
   useEffect(() => {
     const host = worldRef.current;
-    if (!host) return;
+    const surface = plateRef.current;
+    if (!host || !surface) return;
+    const key = `${world.width}x${world.height}:${phone ? 'phone' : 'wide'}`;
+    if (paintedKey.current === key) return;
+    paintedKey.current = key;
     let cancelled = false;
     const box = host.getBoundingClientRect();
     const band = Math.max(1, Math.min(box.height, window.innerHeight - box.top));
-    let objectUrl: string | null = null;
+    delete surface.dataset.ready;
     void paintPlate({
       world,
       band,
       compact: phone,
       scale: Math.max(1, world.width / Math.max(1, host.clientWidth)),
-    }).then((blob) => {
-      if (!blob || cancelled) return;
-      objectUrl = URL.createObjectURL(blob);
-      setPlateArt(objectUrl);
+      displayWidth: box.width,
+      pixelRatio: window.devicePixelRatio || 1,
+      canvas: surface,
+    }).then((painted) => {
+      if (cancelled || !painted) return;
+      surface.dataset.ready = 'true';
     });
     return () => {
       cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [world, phone]);
 
@@ -965,11 +975,8 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
         >
           <canvas ref={canvasRef} className="lp-stage3d" aria-hidden="true" />
           <PathBackdrop />
-          {plateArt ? (
-            <img className="lp-plate-drawn" src={plateArt} alt="" aria-hidden="true" />
-          ) : (
-            <span className="lp-plate-base" aria-hidden="true" />
-          )}
+          <span className="lp-plate-base" aria-hidden="true" />
+          <canvas ref={plateRef} className="lp-plate-drawn" aria-hidden="true" />
           {/* One painting per track, laid over the ground plate and under the road, so each stretch of
               the map has its own ground and no single picture carries every stop. */}
           <canvas ref={routeRef} className="lp-stage3d lp-stage-route" aria-hidden="true" />

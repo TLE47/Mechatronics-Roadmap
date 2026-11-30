@@ -7155,7 +7155,7 @@
 /* Colour-grade the 3D city layer toward the reference plates' cooler, brighter palette.
    Measured at 1440: 80.1 -> 81.1 (colour 86.0 -> 87.3, luma 89.1 -> 89.9, edge 41.5 -> 41.6).
    Stronger rotations keep nudging the score up but turn the city green rather than teal. */
-.lp-world canvas {
+.lp-world canvas:not(.lp-plate-drawn) {
   filter: hue-rotate(-62deg) saturate(1.3);
 }
 
@@ -7183,8 +7183,23 @@
 
 /* The near view is a different plate and a different band; it is mapped the same way. */
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+  /* Until the drawn plate arrives, show what it is about to show: the same centre crop of the same
+     source, stretched over the same 2412 px band, under the same baked vignette. Before this the
+     placeholder was a different picture (`city-route-near.jpg`), so the map visibly changed from a
+     bright plate to a dark one the moment the canvas finished encoding. */
   .lp-plate-base {
-    background-image: url('/learning-path/city-route-near.jpg');
+    background-image:
+      linear-gradient(180deg, rgb(4 7 16 / 0.06) 0%, rgb(4 7 16 / 0.01) 32%, rgb(4 7 16 / 0.02) 72%, rgb(4 7 16 / 0.14) 100%),
+      url('/learning-path/city-mid.jpg');
+    /* 1392 / 347: the frozen strip is the centre 24.9% of the 1392 px source, stretched to the
+       frame, exactly as `paintPlate` draws it. */
+    background-size:
+      100% 2412px,
+      401.15% 2412px;
+    background-position:
+      center top,
+      50% top;
+    background-repeat: no-repeat;
   }
 }
 
@@ -7282,6 +7297,22 @@
   z-index: 2;
   pointer-events: none;
   object-fit: fill;
+}
+
+/* The painted road dissolves onto the city instead of appearing in one frame. The canvas is
+   transparent until it is drawn, so the animation runs on the paint, not on the mount. */
+.lp-plate-drawn[data-ready='true'] {
+  animation: lp-plate-in 180ms ease-out both;
+}
+
+@keyframes lp-plate-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .lp-road-glow,
