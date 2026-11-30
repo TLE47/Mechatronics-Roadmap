@@ -1510,7 +1510,7 @@
 
 /* ---- Phones ---- */
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-root {
     padding: 10px 10px 42px;
   }
@@ -3899,7 +3899,7 @@
 
 /* ---- Phones: the city is still the page ---- */
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-root {
     padding: 8px 8px 36px;
   }
@@ -4112,6 +4112,10 @@
 
   .lp-world {
     --lp-row-h: 274px;
+    /* The world is built as wide as the screen (screen / 0.325), which is wider than the 1880 px
+       desktop cap on a large phone in landscape: without this the map is clamped to a 611 px
+       slice of the frame. Portrait never reaches the cap, so this is a no-op there. */
+    max-width: none;
     margin-top: 7px;
     border-radius: 20px;
   }
@@ -5000,7 +5004,7 @@
 
 /* ---- Cheaper on a phone, still pinned ---- */
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   /* The near plate used to be hidden on a phone, so the viewport showed a slice of the far artwork
    * that had nothing to do with the frame. It now covers the viewport itself: full height, cover
    * sizing, no zoom, and no top dissolve, so the city reaches every edge of a 390x844 screen. */
@@ -5185,7 +5189,7 @@
   stroke-width: 26;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-island-top {
     inset: 6px 8px 26px;
   }
@@ -5770,7 +5774,7 @@
   border-radius: 26px;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-legend {
     display: none;
   }
@@ -6198,7 +6202,7 @@
 }
 
 /* The phone keeps one plate: its band is a single small window, and stacked tiles there were noise. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-track-plate {
     display: block;
   }
@@ -6800,7 +6804,7 @@
 
 /* Phone: the stacked chain's plates are anchored to the left edge of their slab and capped, so a
  * long district name can never hang off the right of a 390 px screen. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-band-label,
   .lp-band-label[data-anchor],
   .lp-island[data-anchor] .lp-band-label {
@@ -6841,7 +6845,7 @@
 
 /* Phone (last word on the subject): the stacked chain's plates are left-anchored and capped, so a
  * long district name can never hang off a 390 px screen. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-world .lp-island .lp-band-label,
   .lp-world .lp-island[data-anchor] .lp-band-label {
     left: 12px;
@@ -6994,7 +6998,7 @@
 /* Phones: the world is a long narrow column, so a `cover` plate sampled a dark sliver between two
    platforms. The plate repeats down the column instead — the map scrolls over a city that keeps
    going, which is also how the near plate is painted. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-world {
     background-size:
       100% 100%,
@@ -7016,7 +7020,7 @@
 /* A 390 px column squeezes the whole plate into a 200 px band, where its platforms are specks and its
    dark gaps are all that show. At 200% the buildings come back to a readable size as the column
    scrolls past them. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-world {
     background-size:
       100% 100%,
@@ -7120,7 +7124,7 @@
 /* Phones tile the plate down a 10,780 px column. The platform plate ends on dark rock and starts on
    pale sky, so every tile showed a seam; the near plate ends and starts in dark rooftops, so the
    repeat is invisible and still reads as a city going by. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-world {
     background-image:
       linear-gradient(180deg, rgb(4 6 15 / 0.4) 0%, rgb(4 6 15 / 0.24) 30%, rgb(4 6 15 / 0.2) 70%, rgb(4 6 15 / 0.46) 100%),
@@ -7178,7 +7182,7 @@
 }
 
 /* The near view is a different plate and a different band; it is mapped the same way. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-plate-base {
     background-image: url('/learning-path/city-route-near.jpg');
   }
@@ -7225,7 +7229,7 @@
   opacity: 0.34;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-track-plate {
     display: block;
   }
@@ -7382,7 +7386,7 @@
 
 /* Phone camera: the world is 1200px wide and zoomed to 390, so world-space chips and labels
    must grow by the reciprocal of that zoom to stay chunky on screen. */
-@media (max-width: 500px) {
+@media (max-width: 500px), (max-height: 500px) and (pointer: coarse) {
   .lp-world .lp-marker {
     width: 132px !important;
     height: 132px !important;
@@ -7431,7 +7435,7 @@ body:has(.lp-root) {
 .lp-node .lp-marker-icon {
   opacity: 0.86;
 }
-@media (max-width: 500px) {
+@media (max-width: 500px), (max-height: 500px) and (pointer: coarse) {
   .lp-world::after { background: rgb(19 62 92 / 0.09); }
   .lp-node .lp-marker { border-width: 0 !important; box-shadow: none !important; }
 }
@@ -7441,7 +7445,7 @@ body:has(.lp-root) {
  * plaques. The city plate repeats in mirrored bands (see `paintedPlate`) and the dashed road is
  * drawn over it from the same polyline as the stops. The SVG road is normally hidden while the 3D
  * stage owns the ground; on a phone the painted deck is not the only road, so keep the dashes on. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-world[data-stage='3d'] .lp-road {
     display: block;
   }
@@ -7457,7 +7461,7 @@ body:has(.lp-root) {
  * box left every chip hanging about half a plaque right of the dashed line. Widen the button to
  * the plaque so the line runs through the marker, then name every stop with a compact plate that
  * alternates left/right down the map (first stop left, next right, and on). */
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-world .lp-node {
     width: max-content;
     height: max-content;
@@ -7465,7 +7469,7 @@ body:has(.lp-root) {
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
   .lp-world .lp-node .lp-marker {
     opacity: 0.8;
     filter: brightness(0.74) saturate(0.9);
@@ -7513,5 +7517,240 @@ body:has(.lp-root) {
 
   .lp-world .lp-node .lp-name {
     max-width: 172px;
+  }
+}
+
+/* ============================================================================================
+ * Landscape phones: the map is the page
+ *
+ * A 390 px-tall screen cannot carry a hero, a legend and a 21-chip rail above a 1,900 px trail.
+ * On a short, wide touch screen the path becomes a map: one compact strip of chrome over a map
+ * viewport that scrolls inside itself, so the document never scrolls and the trail keeps the
+ * same 0.325 camera it has in portrait. The plaques, plates and names are the portrait ones —
+ * only the frame around them changes.
+ * ========================================================================================== */
+
+@media (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
+  /* The shell keeps its row of controls; the wordmark is the first thing to give up so the
+     header costs ~60 px instead of 109 and the map gets the rest. */
+  body:has(.lp-root) header.sticky [data-testid='link-brand'] {
+    display: none;
+  }
+
+  body:has(.lp-root) {
+    overflow: hidden;
+  }
+
+  /* The shell is a column of a fixed height, and the path is the only thing in it that grows:
+     the document is exactly one screen tall, so nothing scrolls underneath the map. */
+  body:has(.lp-root) .min-h-screen {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body:has(.lp-root) main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* The build/version footer is a page footer; on a map screen it would take the last 62 px of
+     the frame and start the document scrolling again. */
+  body:has(.lp-root) footer:not(.lp-foot) {
+    display: none;
+  }
+
+  .lp-root {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  /* ---- One strip of chrome: progress and the way into the runner ---- */
+  .lp-root .lp-header {
+    position: static;
+    display: block;
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    margin: 0;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 0;
+    background: rgb(8 12 24 / 0.94);
+    box-shadow: none;
+    transform: none;
+    overflow: visible;
+  }
+
+  .lp-root .lp-header-copy {
+    display: none;
+  }
+
+  .lp-root .lp-aside {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    max-width: none;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .lp-root .lp-aside::after {
+    display: none;
+  }
+
+  .lp-root .lp-aside-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .lp-root .lp-aside-label {
+    display: none;
+  }
+
+  .lp-root .lp-progress {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  .lp-root .lp-aside-percent {
+    font-size: 11px;
+  }
+
+  .lp-root .lp-meter {
+    flex: 0 1 150px;
+    height: 5px;
+    margin: 0;
+  }
+
+  .lp-root .lp-aside-foot {
+    display: flex;
+    align-items: center;
+    margin: 0 0 0 auto;
+  }
+
+  .lp-root .lp-aside-note {
+    display: none;
+  }
+
+  .lp-root .lp-runner-link {
+    min-height: 0;
+    height: 26px;
+    padding: 0 9px;
+    font-size: 10px;
+  }
+
+  .lp-root .lp-legend {
+    display: none;
+  }
+
+  /* ---- One row of map controls, the chips make way for the map ---- */
+  .lp-root .lp-districts {
+    position: static;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 0;
+    background: rgb(6 10 26 / 0.94);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .lp-root .lp-map-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .lp-root .lp-map-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .lp-root .lp-map-eyebrow,
+  .lp-root .lp-map-count {
+    display: none;
+  }
+
+  .lp-root .lp-map-title {
+    max-width: 30vw;
+  }
+
+  .lp-root .lp-map-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+    width: auto;
+  }
+
+  .lp-root .lp-map-step {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+  }
+
+  .lp-root .lp-map-jump select {
+    width: clamp(170px, 30vw, 300px);
+    height: 34px;
+  }
+
+  /* Every district is still named in the jump select, so the 21-chip rail and its expander step
+     aside on a screen this short. */
+  .lp-root .lp-map-toggle,
+  .lp-root .lp-districts-track {
+    display: none;
+  }
+
+  .lp-root .lp-pager-count {
+    margin-left: auto;
+  }
+
+  /* ---- The map viewport: the only scroller on the page ---- */
+  .lp-root .lp-map-viewport {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    background: #04060f;
+  }
+
+  .lp-root .lp-map-viewport::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+
+  .lp-root .lp-world {
+    max-width: none;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .lp-root .lp-foot,
+  .lp-root .lp-tagline {
+    display: none;
   }
 }
