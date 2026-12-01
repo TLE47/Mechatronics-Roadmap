@@ -8,7 +8,10 @@ import type { Archipelago } from '../../learningPathIslands.ts';
  * the picture — it is drawn here from `world.road`, the polyline that also feeds the dashed SVG
  * and the stop positions, so the street lies exactly under the route on every page and width.
  */
-const CITY_IMAGE = '/learning-path/city-mid.jpg';
+// Public files travel with the built bundle: Pages serves the app under `/Mechatronics-Roadmap/`,
+// where a root-relative path is a 404 and the plate would fall back to its flat base.
+const BASE = (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+const CITY_IMAGE = `${BASE}learning-path/city-mid.jpg`;
 
 /**
  * One band of the phone plate, in world px: 784 screen px at the 0.325 camera. The frozen reference
