@@ -1,5 +1,7 @@
 import type { PathDistrict } from './learningPath.ts';
 import type { PathRegionId } from './learningPathRegions.ts';
+import type { RoutePoint as RoadPoint } from './learningPathRoute.ts';
+import { linkApex, linkKey, routeOrder } from './learningPathRoute.ts';
 
 /**
  * The diorama (`app/src/learningPathIslands.ts`).
@@ -270,6 +272,18 @@ function scatterRun(
   return out;
 }
 
+const WANDER_MAX = 22;
+const WANDER_SCALE = 0.2;
+
+/** A stop on the road, with the lesson id that names it when the developer layout knows one. */
+interface RoutePoint extends RoadPoint {
+  id?: string;
+}
+
+function clampNumber(value: number, low: number, high: number): number {
+  return Math.min(high, Math.max(low, value));
+}
+
 /**
  * One extra control point between consecutive stops, pushed off the chord. The curve still passes
  * through every stop; the extra bends are what make the road read as a path laid over the city.
@@ -277,12 +291,18 @@ function scatterRun(
  * The bends alternate sides — a stretch that bows up is followed by one that bows down — so the road
  * runs in one continuous S rather than drifting off in a single direction. How far it bows is random
  * but capped: enough to look laid by hand, never enough to lose the next stop behind a swing.
+ *
+ * `curve` scales that default: 0 leaves the chords straight, 1 is the generated road, 2 doubles the
+ * bow. `bowOf` is the developer layout's answer for one drawn link, a signed share of the same box;
+ * when it answers, that link follows the admin's bend instead of the alternating default.
  */
-const WANDER_MAX = 22;
-const WANDER_SCALE = 0.2;
-
-function wander(points: readonly { x: number; y: number }[]): { x: number; y: number }[] {
-  const out: { x: number; y: number }[] = [];
+function wander(
+  points: readonly RoutePoint[],
+  curve = 1,
+  bowOf?: (from: string | undefined, to: string | undefined) => number | undefined
+): RoutePoint[] {
+  if (curve <= 0 && !bowOf) return points.map((point) => ({ x: point.x, y: point.y }));
+  const out: RoutePoint[] = [];
   for (let index = 0; index < points.length; index += 1) {
     const point = points[index];
     out.push(point);
@@ -292,13 +312,24 @@ function wander(points: readonly { x: number; y: number }[]): { x: number; y: nu
     const dy = next.y - point.y;
     const length = Math.hypot(dx, dy);
     if (length < 24) continue;
-    const turn = index % 2 === 0 ? 1 : -1;
-    const reach = Math.min(WANDER_MAX, length * WANDER_SCALE);
-    const bulge = turn * reach * (0.6 + drift(index * 97 + 11) * 0.4);
     // A mostly horizontal stretch bows up or down; a mostly vertical one bows left or right, so the
     // curve always bends across the road, not along it.
+    const horizontal = Math.abs(dx) >= Math.abs(dy);
+    const manual = bowOf?.(point.id, next.id);
+    if (manual !== undefined) {
+      // A drawn link is authoritative in both directions: a bend follows the chord's normal, the
+      // same one the editor's handle uses, and a bend of 0 means the admin asked for a straight
+      // chord — not for the generated bow to reappear.
+      if (Math.abs(manual) <= 0.001) continue;
+      out.push(linkApex(point, next, manual).apex);
+      continue;
+    }
+    if (curve <= 0) continue;
+    const turn = index % 2 === 0 ? 1 : -1;
+    const reach = Math.min(WANDER_MAX, length * WANDER_SCALE) * curve;
+    const bulge = turn * reach * (0.6 + drift(index * 97 + 11) * 0.4);
     out.push(
-      Math.abs(dx) >= Math.abs(dy)
+      horizontal
         ? { x: (point.x + next.x) / 2, y: (point.y + next.y) / 2 + bulge }
         : { x: (point.x + next.x) / 2 + bulge, y: (point.y + next.y) / 2 }
     );
@@ -308,10 +339,15 @@ function wander(points: readonly { x: number; y: number }[]): { x: number; y: nu
 
 /**
  * A smooth path through the points: Catmull-Rom, converted to cubic segments.
+ *
+ * `tension` is the developer layout's curvature: at 1 this is the original road, and at 0 every
+ * control point lands on its endpoint, which turns each segment into a straight line. Nothing else
+ * changes, so the default map is pixel-identical.
  */
-function smoothPath(points: readonly { x: number; y: number }[]): string {
+function smoothPath(points: readonly RoutePoint[], tension = 1): string {
   if (points.length === 0) return '';
   if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  const k = tension / 6;
   const at = (index: number) => points[Math.max(0, Math.min(points.length - 1, index))];
   let d = `M ${points[0].x} ${points[0].y}`;
   for (let index = 0; index < points.length - 1; index += 1) {
@@ -319,9 +355,39 @@ function smoothPath(points: readonly { x: number; y: number }[]): string {
     const p1 = at(index);
     const p2 = at(index + 1);
     const p3 = at(index + 2);
-    d += ` C ${p1.x + (p2.x - p0.x) / 6} ${p1.y + (p2.y - p0.y) / 6}, ${
-      p2.x - (p3.x - p1.x) / 6
-    } ${p2.y - (p3.y - p1.y) / 6}, ${p2.x} ${p2.y}`;
+    d += ` C ${p1.x + (p2.x - p0.x) * k} ${p1.y + (p2.y - p0.y) * k}, ${
+      p2.x - (p3.x - p1.x) * k
+    } ${p2.y - (p3.y - p1.y) * k}, ${p2.x} ${p2.y}`;
+  }
+  return d;
+}
+
+/**
+ * The 0% road, segment by segment: a straight chord everywhere, except a drawn link, which keeps
+ * exactly the quadratic the editor shows.
+ *
+ * Catmull-Rom cannot express this. At tension 0 a bent midpoint becomes a V; at any smoothing the
+ * straight stretches round off too, which is what made "0%" disagree with the editor the moment one
+ * link was bent. Building the path from its own segments keeps both promises: the bend is an arc,
+ * everything else is a line.
+ */
+function chordsAndBends(
+  points: readonly RoutePoint[],
+  bowOf: (from: string | undefined, to: string | undefined) => number | undefined
+): string {
+  if (points.length === 0) return '';
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  let d = `M ${points[0].x} ${points[0].y}`;
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const from = points[index];
+    const to = points[index + 1];
+    const bow = bowOf(from.id, to.id);
+    if (bow !== undefined && Math.abs(bow) > 0.001) {
+      const { control } = linkApex(from, to, bow);
+      d += ` Q ${control.x} ${control.y} ${to.x} ${to.y}`;
+    } else {
+      d += ` L ${to.x} ${to.y}`;
+    }
   }
   return d;
 }
@@ -451,6 +517,19 @@ function meander(
   return points;
 }
 
+export interface ArchipelagoDesign {
+  /** Lesson id for each curriculum index: the generator thinks in indices, the editor in ids. */
+  lessonIds: readonly string[];
+  /** Lesson id → position as a fraction of the map width. Stops not listed keep their own place. */
+  positions: Readonly<Record<string, { x: number; y: number }>>;
+  /** The admin's drawn connections, which decide what follows what along the trail. */
+  links: readonly { from: string; to: string }[];
+  /** 0 = straight chords, 1 = the generated road, 2 = twice the bow. */
+  curve: number;
+  /** Link key (`linkKey`) → that link's own bend, -1..1. Missing links use the default bend. */
+  bows: Readonly<Record<string, number>>;
+}
+
 export interface ArchipelagoOptions {
   /** The width the page will draw into, in pixels. */
   width: number;
@@ -458,6 +537,8 @@ export interface ArchipelagoOptions {
   compact?: boolean;
   /** Minimum world height, so a short page still fills the frame it is scored in. */
   minHeight?: number;
+  /** Developer mode's overrides. Absent, the map is exactly the generated city. */
+  design?: ArchipelagoDesign;
 }
 
 const CHIP_CAP = 30;
@@ -516,7 +597,25 @@ export function buildArchipelago(
   const height = Math.round(trip.height * spread);
   if (spread !== 1) for (const point of trip.points) point.y *= spread;
   const arm = scatterRun(trip.points, STOP_SCATTER);
+  const design = options.design;
+  // The stops brushed onto the road, in the order the plateaus claim them: a stop's lesson index is
+  // not its slot in the arm, because a plateau owns stops scattered through the curriculum.
+  const slotLessons: number[] = [];
+  if (design) for (const group of groups) slotLessons.push(...group.indices);
+  if (design) {
+    for (let index = 0; index < arm.length; index += 1) {
+      const placed = design.positions[design.lessonIds[slotLessons[index]] ?? ''];
+      if (!placed) continue;
+      // Width units keep the drawn shape when the window changes; the frame itself is the clamp,
+      // so a stop dropped at the edge stays on the map.
+      arm[index] = {
+        x: clampNumber(placed.x * width, 40, width - 40),
+        y: clampNumber(placed.y * width, 40, height - 40),
+      };
+    }
+  }
   const points: { x: number; y: number }[] = [];
+  const pointLessons: number[] = [];
   const islands: ArchipelagoIsland[] = [];
   const pad = 64;
   let cursor = 0;
@@ -542,7 +641,10 @@ export function buildArchipelago(
         y: Math.round(point.y - top),
         lesson: lessons[at],
       }));
-      for (const point of chunk) points.push(point);
+      chunk.forEach((point, at) => {
+        points.push(point);
+        pointLessons.push(lessons[at]);
+      });
 
       islands.push({
         index: islands.length,
@@ -575,15 +677,75 @@ export function buildArchipelago(
 
   // The route is the arm itself: the stops come back in constellation order, and each
   // constellation's own stops in curriculum order, so the line through them never leaves the sweep.
-  const roadPoints = wander(points);
+  // A developer layout reorders the walk and bends it; the stops stay where the plateaus put them.
+  const entries: RoutePoint[] = points.map((point, index) => ({
+    x: point.x,
+    y: point.y,
+    id: design ? design.lessonIds[pointLessons[index]] : undefined,
+  }));
+  const ordered = design ? orderForDesign(entries, design) : entries;
+  const bows = design
+    ? (from: string | undefined, to: string | undefined) =>
+        from && to ? design.bows[linkKey(from, to)] : undefined
+    : undefined;
+  const roadPoints = wander(ordered, design?.curve ?? 1, bows);
+  // Straight chords need no smoothing, but a link the admin actually bent still does: a V-shaped
+  // road would read as a mistake rather than a bend. Only bends on this page's own consecutive
+  // stops count — the layout holds every part, and a bend drawn on another part used to raise this
+  // page's smoothing for nothing.
+  let bowed = false;
+  if (design) {
+    for (let index = 0; index < ordered.length - 1; index += 1) {
+      const from = ordered[index].id;
+      const to = ordered[index + 1].id;
+      if (!from || !to) continue;
+      const bow = design.bows[linkKey(from, to)];
+      if (bow !== undefined && Math.abs(bow) > 0.001) {
+        bowed = true;
+        break;
+      }
+    }
+  }
+  const tension = design ? (bowed ? Math.max(0.55, Math.min(1, design.curve)) : Math.min(1, design.curve)) : 1;
+  const road =
+    design && design.curve <= 0 && bowed && bows
+      ? chordsAndBends(ordered, bows)
+      : smoothPath(roadPoints, tension);
   return {
     width,
     height,
     islands,
-    points,
-    road: smoothPath(roadPoints),
+    points: ordered.map((point) => ({ x: point.x, y: point.y })),
+    road,
     chips: roadChips(roadPoints),
   };
+}
+
+/**
+ * The drawn order, as a prefix of the layout's chains plus everything those chains did not reach.
+ *
+ * A page shows one slice of the city, so the layout's full order names stops this map does not
+ * have; those are skipped. A stop no link mentions is appended in its generated order, which keeps
+ * every platform on the one road instead of stranding the unjoined tail of the curriculum.
+ */
+function orderForDesign(entries: readonly RoutePoint[], design: ArchipelagoDesign): RoutePoint[] {
+  const byId = new Map<string, RoutePoint>();
+  const ids: string[] = [];
+  for (const entry of entries) {
+    if (!entry.id) continue;
+    byId.set(entry.id, entry);
+    ids.push(entry.id);
+  }
+  // The same rule the editor's chain preview uses, applied to this map's own generated order: a
+  // link moves what follows a stop, and every stop no link mentions keeps its place. With no links
+  // the order is exactly the generated one, so moving a slider alone cannot rearrange the city.
+  const out: RoutePoint[] = [];
+  for (const id of routeOrder(ids, design.links)) {
+    const entry = byId.get(id);
+    if (entry) out.push(entry);
+  }
+  for (const entry of entries) if (!entry.id && !out.includes(entry)) out.push(entry);
+  return out;
 }
 
 

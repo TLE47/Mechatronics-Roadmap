@@ -16,5 +16,5 @@
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["app/src"]
+  "include": ["app/src", "app/test"]
 }

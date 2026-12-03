@@ -139,18 +139,16 @@ export function resolveChromiumExecutable() {
     if (fs.existsSync(p)) return p;
   }
 
-  // Search /ms-playwright if present
-  if (fs.existsSync('/ms-playwright')) {
-    const entries = fs.readdirSync('/ms-playwright');
-    for (const entry of entries) {
-      const sub1 = path.join(
-        '/ms-playwright',
-        entry,
-        'chrome-headless-shell-linux64',
-        'chrome-headless-shell'
-      );
+  // Search the installed cache; a local setup may place it somewhere other than Playwright's
+  // versioned executable path, while CI's install leaves it in the default cache.
+  const cacheRoots = [process.env.PLAYWRIGHT_BROWSERS_PATH, '/ms-playwright'].filter(
+    (root) => root && fs.existsSync(root)
+  );
+  for (const root of cacheRoots) {
+    for (const entry of fs.readdirSync(root)) {
+      const sub1 = path.join(root, entry, 'chrome-headless-shell-linux64', 'chrome-headless-shell');
       if (fs.existsSync(sub1)) return sub1;
-      const sub2 = path.join('/ms-playwright', entry, 'chrome-linux64', 'chrome');
+      const sub2 = path.join(root, entry, 'chrome-linux64', 'chrome');
       if (fs.existsSync(sub2)) return sub2;
     }
   }

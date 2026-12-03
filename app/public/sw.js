@@ -143,6 +143,31 @@ if (typeof window === 'undefined') {
     }
   }
 
+  /**
+   * Network first, the cached copy only as an offline fallback.
+   *
+   * Used for the shipped Learning Path design: unlike a hashed bundle, that file keeps its name and
+   * changes in place when a design is published. Cache-first would answer the first reload after a
+   * deploy with yesterday's map and only refresh it for the next load. `no-store` also bypasses the
+   * browser's HTTP cache, so one normal reload is enough; a successful response is kept so the map
+   * still opens offline.
+   */
+  async function networkFirst(request) {
+    try {
+      const response = await fetch(request, { cache: 'no-store' });
+      if (response && response.ok) {
+        const cache = await caches.open(ASSET_CACHE);
+        await cache.put(request, response.clone()).catch(() => undefined);
+      }
+      return withIsolation(response);
+    } catch (error) {
+      const cache = await caches.open(ASSET_CACHE);
+      const cached = await cache.match(request);
+      if (cached) return withIsolation(cached);
+      throw error;
+    }
+  }
+
   /** Cache-first with a background refresh: instant repeats, and a deploy lands on the next load. */
   async function cacheFirst(request, cacheName, event) {
     const cache = await caches.open(cacheName);
@@ -251,6 +276,11 @@ if (typeof window === 'undefined') {
 
     if (request.mode === 'navigate') {
       event.respondWith(shellFirst(request));
+      return;
+    }
+    // A published design changes in place, so it must not take the hashed-asset cache-first path.
+    if (url.pathname.endsWith('/learning-path/layout.json')) {
+      event.respondWith(networkFirst(request));
       return;
     }
     event.respondWith(cacheFirst(request, ASSET_CACHE, event));

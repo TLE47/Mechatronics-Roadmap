@@ -345,6 +345,10 @@ async function main() {
     // seeded four states, a preview, Start into the runner, Back with the scroll kept, a locked
     // prerequisite, and the phone sheet.
     { label: 'path2e', script: 'e2e_learning_path.mjs', env: { E2E_BASE_URL: devUrl, NODE_OPTIONS: TYPES }, partition: 'e2e-a', browser: true },
+    // The shipped/local document policy in the real page: compaction, dormant references, recovery,
+    // blocked storage, import and the Editor's own edit/export/reset. It runs in the lighter shard
+    // because its roughly twenty contexts are a single suite rather than a wave of independent flows.
+    { label: 'shipped2e', script: 'e2e_shipped_layout.mjs', env: { E2E_BASE_URL: devUrl, NODE_OPTIONS: TYPES }, partition: 'e2e-b', browser: true },
     { label: 'game2e', script: 'e2e_game.mjs', env: { E2E_BASE_URL: devUrl }, partition: 'e2e-b', browser: true },
   ];
   const unassigned = SUITES.filter((suite) => suite.browser && !PARTITIONS.includes(suite.partition));
