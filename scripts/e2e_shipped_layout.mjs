@@ -182,6 +182,14 @@ async function main() {
   page.on('pageerror', (error) => errors.push(error.message));
 
   try {
+    // Warm the dev server's module graph before the timed read. In CI this suite shares one Vite
+    // process with eleven other browser suites; the first page can spend longer than the app's
+    // deliberate 8 s shipped-read bound compiling the workbench, so the read would abort and this
+    // suite would see the generated city. The warm load is not asserted and carries no local
+    // document; the real scenario starts on the reload below, when the graph is already compiled.
+    await page.goto(`${baseUrl}?view=lessons`, { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('lp-world').waitFor({ timeout: 60000 });
+
     // The design this build ships: four large backgrounds and one moved stop. A deploy would put
     // this file beside the app; the test serves it through the page's own request.
     const shipped = layout({ x: 0.4, y: 0.3 });
