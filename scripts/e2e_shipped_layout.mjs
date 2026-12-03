@@ -182,14 +182,6 @@ async function main() {
   page.on('pageerror', (error) => errors.push(error.message));
 
   try {
-    // Warm the dev server's module graph before the timed read. In CI this suite shares one Vite
-    // process with eleven other browser suites; the first page can spend longer than the app's
-    // deliberate 8 s shipped-read bound compiling the workbench, so the read would abort and this
-    // suite would see the generated city. The warm load is not asserted and carries no local
-    // document; the real scenario starts on the reload below, when the graph is already compiled.
-    await page.goto(`${baseUrl}?view=lessons`, { waitUntil: 'domcontentloaded' });
-    await page.getByTestId('lp-world').waitFor({ timeout: 60000 });
-
     // The design this build ships: four large backgrounds and one moved stop. A deploy would put
     // this file beside the app; the test serves it through the page's own request.
     const shipped = layout({ x: 0.4, y: 0.3 });
@@ -706,7 +698,7 @@ async function main() {
         waitUntil: 'domcontentloaded',
       });
       // Wait for the page component, not the finished city: this test must deliver the storage
-      // event while the eight-second read is still pending, even on a slow runner.
+      // event while the fifteen-second read is still pending, even on a slow runner.
       await delayedPage.locator('.lp-root').waitFor({ timeout: 30000 });
       await delayedPage.waitForTimeout(250);
       await delayedPage.evaluate((key) => {
@@ -774,7 +766,7 @@ async function main() {
       neverPage.on('download', () => {
         neverDownloads += 1;
       });
-      // The page reads the file with an eight-second abort. This route never answers, so only that
+      // The page reads the file with a fifteen-second abort. This route never answers, so only that
       // timeout can settle the read and reveal the recovery control.
       await neverPage.route('**/learning-path/layout.json', async () => {
         await new Promise(() => {});
@@ -783,7 +775,7 @@ async function main() {
         waitUntil: 'domcontentloaded',
       });
       await neverPage.getByTestId('lp-world').waitFor({ timeout: 30000 });
-      await neverPage.getByTestId('lp-dev-recovery').waitFor({ timeout: 15000 });
+      await neverPage.getByTestId('lp-dev-recovery').waitFor({ timeout: 25000 });
       assert.equal(await neverPage.getByTestId('lp-dev-recovery').isVisible(), true);
       const kept = await readStored(neverPage);
       assert.equal(kept.doc.art.programming.src, shippedArtRef('programming'));

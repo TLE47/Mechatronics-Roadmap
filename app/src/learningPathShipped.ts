@@ -40,8 +40,12 @@ export { hasDesign };
 /** Where the design sits inside the app's base path. */
 export const SHIPPED_LAYOUT_FILE = 'learning-path/layout.json';
 
-/** A local file read should not leave the editor blocked forever. */
-const SHIPPED_READ_TIMEOUT_MS = 8000;
+/**
+ * A local file read should not leave the editor blocked forever, but a shipped design can carry
+ * four large backgrounds; eight seconds was tight enough that a cold, busy browser could abort a
+ * read that would have succeeded, leaving a valid local document uncompacted.
+ */
+const SHIPPED_READ_TIMEOUT_MS = 15_000;
 
 /** The shipped design's URL, respecting a sub-path deploy such as GitHub Pages. */
 export function shippedLayoutUrl(base: string): string {

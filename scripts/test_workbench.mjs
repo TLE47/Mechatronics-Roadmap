@@ -80,11 +80,13 @@
  * the flows that ride its first wave) and `e2e-b` (the rest), and the built-bundle sweep and the
  * control pairs are `bundle`. The split is by measured cost, not by subject: the sweep is one suite
  * longer than four minutes on its own (~250 s warm, 327 s on run 40617696276), and the lane that ran
- * it beside the other ten flows measured 6 m 18 s on run 42962870218. Two lanes of five and six
- * flows leave each one a wave behind the sweep instead of three waves in one queue.
+ * it beside the other ten flows measured 6 m 18 s on run 42962870218. The two dev-server lanes
+ * leave each flow a wave behind the sweep instead of three waves in one queue.
  *
  * `e2e` stays as an alias for `e2e-a` plus `e2e-b`, so a local run can still grade the dev-server
- * half in one command. The cheap suites (the unit batch and the SSR smoke) ride with `e2e-a` only:
+ * half in one command. The shipped-layout suite is not in that alias: its wall-clock read needs its
+ * own server, and `npm run test:e2e:shipped-layout` runs it alone. The cheap suites (the unit batch
+ * and the SSR smoke) ride with `e2e-a` only:
  * a copy in each shard would be the same checks twice on the same servers. Partitioning changes
  * only which suites are started; the servers, the bundle and each suite's own setup are identical,
  * so a partition passes exactly when the whole matrix would.
@@ -345,10 +347,6 @@ async function main() {
     // seeded four states, a preview, Start into the runner, Back with the scroll kept, a locked
     // prerequisite, and the phone sheet.
     { label: 'path2e', script: 'e2e_learning_path.mjs', env: { E2E_BASE_URL: devUrl, NODE_OPTIONS: TYPES }, partition: 'e2e-a', browser: true },
-    // The shipped/local document policy in the real page: compaction, dormant references, recovery,
-    // blocked storage, import and the Editor's own edit/export/reset. It runs in the lighter shard
-    // because its roughly twenty contexts are a single suite rather than a wave of independent flows.
-    { label: 'shipped2e', script: 'e2e_shipped_layout.mjs', env: { E2E_BASE_URL: devUrl, NODE_OPTIONS: TYPES }, partition: 'e2e-b', browser: true },
     { label: 'game2e', script: 'e2e_game.mjs', env: { E2E_BASE_URL: devUrl }, partition: 'e2e-b', browser: true },
   ];
   const unassigned = SUITES.filter((suite) => suite.browser && !PARTITIONS.includes(suite.partition));

@@ -430,10 +430,11 @@ jobs:
           path: ./dist
 
   # The browser matrix in three lanes, split by cost rather than by subject. The dev-server lane was
-  # the longest job in the run that proved the cache work (6m18s, run 42962870218): its eleven suites
-  # queued three waves deep around one suite that is ~250s warm on its own. It is a two-shard matrix
-  # now - `e2e-a` keeps that suite plus four flows, `e2e-b` the remaining six, so each lane is a wave
-  # behind the sweep instead of three. `bundle` keeps the built-bundle sweep and the control pairs.
+  # the longest job in the run that proved the cache work (6m18s, run 42962870218): its suites queued
+  # three waves deep around one suite that is ~250s warm on its own. It is a two-shard matrix now -
+  # `e2e-a` keeps that suite plus its light flows, `e2e-b` the rest, so each lane is a wave behind
+  # the sweep instead of three. The shipped-layout suite has its own step in `e2e-b` and its own dev
+  # server. `bundle` keeps the built-bundle sweep and the control pairs.
   # Each shard starts its own dev server and browser, and neither fetches the bundle: the sweep has no
   # use for `dist/`, so it starts beside the build instead of after it. `bundle-suites` owns that.
   e2e-suites:
@@ -502,6 +503,14 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright-core install-deps ${{ env.PW_BROWSERS }}
         timeout-minutes: 10
+
+      # The shipped-layout suite is still a CI gate, but not in the shared partition below:
+      # its shipped-read bound is wall time, and sharing one Vite process with the other suites
+      # made the read nondeterministic (it passed standalone and failed in the shard). Its own
+      # dev server keeps the coverage and measures the browser, not the runner's module graph.
+      - name: Run the shipped-layout suite with its own dev server
+        if: matrix.shard == 'e2e-b'
+        run: npm run test:e2e:shipped-layout
 
       - name: Run the e2e partition (the SSR smoke, the unit batch, the dev-server sweep with the robot examples and clock log, micro-learning, the game, the light flows)
         run: |
