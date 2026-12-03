@@ -1,0 +1,640 @@
+/*
+ * Developer mode's chrome (`components/learningPath/learningPathDev.css`).
+ *
+ * A separate sheet because it is a separate surface: the map's own stylesheet dresses a bright
+ * illustrated city, while this is a tool laid over the artwork. The palette is explicit and dark on
+ * purpose. The page changes the shell's tokens with the reader's theme, so a panel built from
+ * `--panel`/`--ink` turned white-on-white over the night city; these values are the same HUD the
+ * district bar uses, and they read over the artwork in every theme.
+ */
+
+/* The entry point in the page header. Quiet until an admin needs it. */
+.lp-dev-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 7px 12px;
+  border: 1px dashed rgba(94, 234, 212, 0.55);
+  border-radius: 999px;
+  background: rgba(94, 234, 212, 0.08);
+  color: #0f766e;
+  font: 700 10px/1 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.lp-dev-open:hover,
+.lp-dev-open:focus-visible {
+  border-color: #14b8a6;
+  background: rgba(94, 234, 212, 0.18);
+}
+
+.lp-dev-open:focus-visible {
+  outline: 2px solid #14b8a6;
+  outline-offset: 2px;
+}
+
+/*
+ * The way out of a dormant document. Editing and Export are closed while a stored picture has no
+ * shipped source; this card explains why and offers a deliberate, two-step discard. Nothing here
+ * downloads a file: the point is to leave the override without producing a lossy export.
+ */
+.lp-dev-recovery {
+  position: fixed;
+  bottom: 18px;
+  left: 16px;
+  z-index: 60;
+  display: grid;
+  gap: 8px;
+  width: min(300px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid rgba(180, 83, 9, 0.45);
+  border-radius: 10px;
+  background: rgba(251, 191, 36, 0.95);
+  color: #78350f;
+  box-shadow: 0 12px 28px -16px rgb(69 26 3 / 0.7);
+}
+
+.lp-dev-recovery p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.lp-dev-recovery-error {
+  padding: 6px 8px;
+  border: 1px solid rgba(185, 28, 28, 0.35);
+  border-radius: 7px;
+  background: rgba(254, 226, 226, 0.72);
+  color: #991b1b;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.lp-dev-recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.lp-dev-recovery-action {
+  justify-self: start;
+  padding: 7px 11px;
+  border: 1px solid rgba(180, 83, 9, 0.5);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  color: #7c2d12;
+  font: 700 10px/1 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.lp-dev-recovery-action:hover,
+.lp-dev-recovery-action:focus-visible {
+  border-color: #b45309;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.lp-dev-recovery-action:focus-visible {
+  outline: 2px solid #b45309;
+  outline-offset: 2px;
+}
+
+.lp-dev-recovery-action[data-confirm='true'] {
+  border-color: #b45309;
+  background: #b45309;
+  color: #fff7ed;
+}
+
+/*
+ * Editing hides the real markers rather than moving them: the plate, the road and the 3D ground stay
+ * exactly where the page will show them, so every drop is judged against the finished map. The
+ * overlay's own chips are the hands on top of that picture.
+ */
+.lp-root .lp-world[data-dev='true'] .lp-node {
+  visibility: hidden;
+}
+
+.lp-dev-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  touch-action: none;
+}
+
+.lp-dev-links {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.lp-dev-link {
+  fill: none;
+  stroke: #5eead4;
+  stroke-width: 2;
+  stroke-dasharray: 7 5;
+  stroke-linecap: round;
+  opacity: 0.9;
+  color: #5eead4;
+}
+
+.lp-dev-link-group[data-selected='true'] .lp-dev-link {
+  stroke: #fbbf24;
+  stroke-width: 2.6;
+  opacity: 1;
+  color: #fbbf24;
+}
+
+/* A transparent fat stroke, so a two-pixel curve is still a comfortable target. */
+.lp-dev-link-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.lp-dev-link-draft {
+  fill: none;
+  stroke: #fbbf24;
+  stroke-width: 2;
+  stroke-dasharray: 3 6;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.lp-dev-bend-handle {
+  fill: #0b1424;
+  stroke: #fbbf24;
+  stroke-width: 2;
+  pointer-events: all;
+  cursor: ns-resize;
+}
+
+.lp-dev-source-ring {
+  fill: none;
+  stroke: #fbbf24;
+  stroke-width: 2;
+  stroke-dasharray: 4 6;
+  pointer-events: none;
+}
+
+/* One stop, as a chip: numbering from the map, name from the curriculum, colour from the state. */
+.lp-dev-chip {
+  position: absolute;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  min-height: 30px;
+  gap: 0;
+  padding: 2px;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(94, 234, 212, 0.45);
+  border-radius: 999px;
+  background: rgba(6, 12, 23, 0.93);
+  box-shadow: 0 6px 18px rgba(2, 6, 14, 0.45);
+  color: #e9f4ff;
+  font: 600 10.5px/1.2 var(--font-mono, ui-monospace, monospace);
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.lp-dev-chip:hover {
+  border-color: #5eead4;
+}
+
+.lp-dev-chip:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 3px;
+}
+
+.lp-dev-chip:hover,
+.lp-dev-chip[data-selected='true'],
+.lp-dev-chip[data-dragging='true'] {
+  z-index: 47;
+}
+
+.lp-dev-chip[data-dragging='true'] {
+  cursor: grabbing;
+  border-color: #fbbf24;
+  box-shadow: 0 10px 26px rgba(2, 6, 14, 0.6);
+}
+
+.lp-dev-chip[data-selected='true'] {
+  border-color: #fbbf24;
+}
+
+.lp-dev-chip[data-source='true'] {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
+}
+
+.lp-dev-chip[data-state='completed'] {
+  border-left: 3px solid #34d399;
+}
+
+.lp-dev-chip[data-state='current'] {
+  border-left: 3px solid #fbbf24;
+}
+
+.lp-dev-chip[data-state='available'] {
+  border-left: 3px solid #5eead4;
+}
+
+.lp-dev-chip-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(94, 234, 212, 0.16);
+  color: #7ff3e4;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * A map is a dense place: 24 stops across one screen, some of them a marker apart. A name plate on
+ * every chip covers its neighbours and hides the port the next link starts from, so the chip is the
+ * number alone until it is hovered, selected or dragged.
+ *
+ * The name is an absolutely positioned tooltip, not a flex child. As part of the row it widened the
+ * chip on hover, which moved the port out from under a pointer already reaching for it — every
+ * attempt to drag a link started on the chip instead. A floating label leaves the 27 px puck and its
+ * port exactly where they were.
+ */
+.lp-dev-chip-name {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 7px);
+  transform: translateX(-50%);
+  overflow: hidden;
+  max-width: 220px;
+  padding: 4px 7px;
+  border: 1px solid rgba(122, 150, 190, 0.32);
+  border-radius: 6px;
+  background: rgba(8, 14, 26, 0.96);
+  color: #e9f4ff;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(2, 6, 14, 0.5);
+}
+
+.lp-dev-chip:hover .lp-dev-chip-name,
+.lp-dev-chip:focus-visible .lp-dev-chip-name,
+.lp-dev-chip[data-selected='true'] .lp-dev-chip-name,
+.lp-dev-chip[data-dragging='true'] .lp-dev-chip-name {
+  display: block;
+}
+
+/* The link port: a dot on the right edge, the workflow canvas's own affordance. */
+.lp-dev-port {
+  position: absolute;
+  top: 50%;
+  right: -9px;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  border: 2px solid #050b16;
+  border-radius: 50%;
+  background: #5eead4;
+  cursor: crosshair;
+  touch-action: none;
+  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.55);
+}
+
+.lp-dev-port:hover {
+  background: #fbbf24;
+}
+
+.lp-dev-drop {
+  position: absolute;
+  z-index: 46;
+  transform: translate(14px, -26px);
+  padding: 3px 7px;
+  border: 1px solid rgba(122, 150, 190, 0.32);
+  border-radius: 6px;
+  background: #0b1424;
+  color: #e8f3ff;
+  font: 500 10px/1.2 var(--font-mono, ui-monospace, monospace);
+  pointer-events: none;
+}
+
+/*
+ * The fixed brand plate, progress card and legend sit over the city, which is fine for reading and
+ * not fine for editing: stops can be dragged underneath them. While the editor is open they step
+ * aside, leaving the whole map to the hands. The district bar stays: it is how an admin changes part.
+ */
+.lp-root[data-dev='true'] .lp-header,
+.lp-root[data-dev='true'] .lp-aside,
+.lp-root[data-dev='true'] .lp-legend,
+.lp-root[data-dev='true'] .lp-districts {
+  display: none;
+}
+
+.lp-dev-head-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.lp-dev-panel[data-open='false'] {
+  display: none;
+}
+
+/* With the panel out of the way, this is the way back in. */
+.lp-dev-reopen {
+  position: fixed;
+  top: 76px;
+  right: max(14px, calc((100vw - 1560px) / 2));
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid rgba(94, 234, 212, 0.5);
+  border-radius: 999px;
+  background: rgba(8, 14, 26, 0.94);
+  box-shadow: 0 10px 30px rgba(2, 6, 14, 0.5);
+  color: #5eead4;
+  font: 700 10px/1 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.lp-dev-reopen svg {
+  width: 14px;
+  height: 14px;
+}
+
+.lp-dev-reopen:hover,
+.lp-dev-reopen:focus-visible {
+  border-color: #fbbf24;
+  color: #fbbf24;
+}
+
+/* The inspector: fixed, so it is reachable anywhere in a map taller than the screen. */
+.lp-dev-panel {
+  position: fixed;
+  top: 76px;
+  right: max(14px, calc((100vw - 1560px) / 2));
+  z-index: 90;
+  display: grid;
+  gap: 11px;
+  width: min(336px, calc(100vw - 32px));
+  max-height: calc(100vh - 100px);
+  padding: 15px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(122, 150, 190, 0.3);
+  border-radius: 16px;
+  background: rgba(8, 14, 26, 0.94);
+  box-shadow: 0 22px 60px rgba(2, 6, 14, 0.55);
+  color: #e8f3ff;
+  font-size: 11px;
+  line-height: 1.45;
+  scrollbar-width: thin;
+}
+
+.lp-dev-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.lp-dev-eyebrow {
+  margin: 0;
+  color: #5eead4;
+  font: 700 9.5px/1 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.lp-dev-title {
+  margin: 3px 0 0;
+  color: #f3f9ff;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.lp-dev-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(122, 150, 190, 0.32);
+  border-radius: 8px;
+  background: rgba(15, 24, 40, 0.9);
+  color: #b9cbe4;
+  cursor: pointer;
+}
+
+.lp-dev-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+.lp-dev-close:hover {
+  border-color: #fb7185;
+  color: #fb7185;
+}
+
+.lp-dev-help {
+  margin: 0;
+  color: #9fb2cc;
+  font-size: 10.5px;
+}
+
+.lp-dev-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lp-dev-tool,
+.lp-dev-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 6px 9px;
+  border: 1px solid rgba(122, 150, 190, 0.32);
+  border-radius: 8px;
+  background: rgba(15, 24, 40, 0.9);
+  color: #e8f3ff;
+  font: 600 10.5px/1.1 inherit;
+  cursor: pointer;
+}
+
+.lp-dev-tool svg,
+.lp-dev-mini svg {
+  width: 13px;
+  height: 13px;
+}
+
+.lp-dev-tool:hover,
+.lp-dev-mini:hover {
+  border-color: #5eead4;
+  color: #5eead4;
+}
+
+.lp-dev-tool[data-on='true'] {
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.16);
+  color: #fbbf24;
+}
+
+.lp-dev-danger:hover,
+.lp-dev-tool[data-confirm='true'] {
+  border-color: #fb7185;
+  color: #fb7185;
+}
+
+.lp-dev-tool[data-confirm='true'] {
+  background: rgba(251, 113, 133, 0.16);
+}
+
+.lp-dev-section {
+  display: grid;
+  gap: 7px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(122, 150, 190, 0.22);
+}
+
+.lp-dev-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #9fb2cc;
+  font: 700 9.5px/1.2 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lp-dev-section-head strong {
+  color: #5eead4;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.lp-dev-strong {
+  margin: 0;
+  color: #f3f9ff;
+  font-weight: 600;
+}
+
+.lp-dev-hint {
+  margin: 0;
+  color: #9fb2cc;
+  font-size: 10px;
+}
+
+.lp-dev-hint code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(94, 234, 212, 0.1);
+  color: #c7f9f1;
+  font: 10px/1.3 var(--font-mono, ui-monospace, monospace);
+}
+
+.lp-dev-notice,
+.lp-dev-error {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-size: 10.5px;
+}
+
+.lp-dev-notice {
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+
+.lp-dev-error {
+  border: 1px solid rgba(251, 113, 133, 0.4);
+  background: rgba(251, 113, 133, 0.12);
+  color: #fb7185;
+}
+
+.lp-dev-field {
+  display: grid;
+  gap: 4px;
+  color: #9fb2cc;
+  font-size: 10px;
+}
+
+.lp-dev-field select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid rgba(122, 150, 190, 0.32);
+  border-radius: 7px;
+  background: rgba(15, 24, 40, 0.9);
+  color: #e8f3ff;
+  font-size: 11px;
+}
+
+.lp-dev-panel input[type='range'] {
+  width: 100%;
+  accent-color: #5eead4;
+  cursor: pointer;
+}
+
+.lp-dev-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  min-height: 74px;
+  border: 1px solid rgba(122, 150, 190, 0.32);
+  border-radius: 9px;
+  background: rgba(4, 9, 18, 0.8);
+}
+
+.lp-dev-art img {
+  display: block;
+  width: 100%;
+  max-height: 118px;
+  object-fit: cover;
+}
+
+.lp-dev-art-empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  color: #9fb2cc;
+  font-size: 10px;
+}
+
+.lp-dev-art-empty svg {
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 1100px) {
+  .lp-dev-panel {
+    top: 70px;
+    right: 12px;
+    width: min(310px, calc(100vw - 24px));
+  }
+}

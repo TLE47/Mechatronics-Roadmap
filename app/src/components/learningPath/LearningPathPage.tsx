@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   ChevronDown,
@@ -6,6 +7,7 @@ import {
   ChevronRight,
   ChevronUp,
   Compass,
+  Wrench,
 } from 'lucide-react';
 import {
   buildLearningPath,
@@ -18,12 +20,37 @@ import {
   type PathState,
 } from '../../learningPath.ts';
 import { buildArchipelago } from '../../learningPathIslands.ts';
+import {
+  DEV_LAYOUT_KEY,
+  linkKey,
+  readDevLayoutResult,
+  readDevMode,
+  writeDevMode,
+  type DevLayout,
+} from '../../learningPathDev.ts';
+import type { LocalLayoutChange } from '../../learningPathLocal.ts';
+import {
+  initialLocalLayout,
+  persistChange,
+  withDiscardedLayout,
+  withImportedLayout,
+  withLocalEdit,
+  withShippedLayout,
+  withStoredDocument,
+} from '../../learningPathLocal.ts';
+import {
+  hasArtReferences,
+  hasDesign,
+  hasUnresolvedArtReferences,
+  readShippedLayoutResult,
+} from '../../learningPathShipped.ts';
 import { readPathMemory, rememberPath } from '../../learningPathScroll.ts';
 import { readLastLessonId } from '../../lastLesson.ts';
 import { PHONE_VIEWPORT_QUERY } from '../../phoneViewport.ts';
 import { useMediaQuery } from '../../useMediaQuery.ts';
 import { Sheet } from '../Sheet';
 import { districtTheme } from './CityScenery.tsx';
+import { LearningPathDevOverlay } from './LearningPathDevOverlay.tsx';
 import { LessonNode } from './LessonNode.tsx';
 import { paintPlate } from './paintedPlate.ts';
 
@@ -75,6 +102,11 @@ interface LearningPathPageProps {
   verified: Record<string, boolean>;
   onStartLesson: (lessonId: string) => void;
   onOpenRunner: () => void;
+  /**
+   * An admin account may open developer mode. The role is read from the account and re-checked by
+   * the server on every admin action; this flag only decides whether the map editor is offered.
+   */
+  admin?: boolean;
 }
 
 const STATES: PathState[] = ['completed', 'current', 'available', 'locked'];
@@ -86,11 +118,7 @@ const STATES: PathState[] = ['completed', 'current', 'available', 'locked'];
  */
 const PHONE_WORLD_PER_PX = 1200 / 390;
 
-/**
- * One painting per track. The world still has a ground plate behind everything, but each plateau
- * lays its own image under its own stops, so a track reads as its own place on the map instead of
- * every chip standing on the same picture.
- */
+/** The line under each legend entry: what the state means for the next stop. */
 const STATE_NOTE: Record<PathState, string> = {
   completed: 'verified',
   current: 'the next one to earn',
@@ -114,6 +142,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   verified,
   onStartLesson,
   onOpenRunner,
+  admin = false,
 }) => {
   const phone = useMediaQuery(PHONE_VIEWPORT_QUERY);
   // The short half of the phone query: a phone on its side is wider than 767 px, so the path's
@@ -144,6 +173,42 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
       return 0;
     }
   });
+  // Developer mode's document. It is read before the world is built, because a saved layout is the
+  // map — the editor is how it got there, not a mode the map needs to be in to honour it.
+  const [initialLocal] = useState(() => {
+    const state = readDevLayoutResult();
+    return initialLocalLayout(state.layout, state.present);
+  });
+  // The raw document keeps references; the page only ever paints the resolved form.
+  const localDocRef = useRef<DevLayout>(initialLocal.stored);
+  const [layout, setLayout] = useState<DevLayout>(initialLocal.shown);
+  const localOverride = useRef(initialLocal.present);
+  // The design that ships with the build. A browser with its own document keeps it; everyone else
+  // receives this one as soon as it lands. The ref is what the reset/storage paths read.
+  const [shippedLayout, setShippedLayout] = useState<DevLayout | null>(null);
+  const shippedRef = useRef<DevLayout | null>(null);
+  const hasShipped = Boolean(shippedLayout && hasDesign(shippedLayout));
+  // Developer mode waits for this: resolving a reference needs the shipped bytes, and an edit or
+  // export before then could forget the pictures the page has not seen yet.
+  const [shippedReady, setShippedReady] = useState(false);
+  // True once the shipped file has been read, successfully or not. The recovery control waits for
+  // this so a slow fetch does not offer to erase a document it has not tried to resolve yet.
+  const [shippedChecked, setShippedChecked] = useState(false);
+  // A bounded read that timed out or failed can be tried again without a reload.
+  const [shippedAttempt, setShippedAttempt] = useState(0);
+  // A storage event can arrive while the fetch is still in flight. The listener needs the settled
+  // value synchronously, not the state captured when it was registered.
+  const shippedCheckedRef = useRef(false);
+  // A discard is two clicks: the first arms the control for four seconds, so a mistaken click
+  // cannot erase the only copy of a background the admin uploaded.
+  const [discardArmed, setDiscardArmed] = useState(false);
+  const [discardError, setDiscardError] = useState<string | null>(null);
+  const recoveryButtonRef = useRef<HTMLButtonElement | null>(null);
+  // Bumped by every edit, and only by an edit. The plate's key uses it so two documents stamped in
+  // the same millisecond still repaint; a timestamp alone could collide.
+  const [layoutRevision, setLayoutRevision] = useState(0);
+  const [devMode, setDevMode] = useState<boolean>(() => admin && readDevMode());
+  const [saveNote, setSaveNote] = useState<string | null>(null);
   const page = pages[Math.min(pageIndex, Math.max(0, pages.length - 1))] ?? null;
   const pageDistricts = page?.districts ?? districts;
   const districtOffset = pages
@@ -205,6 +270,30 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   // hit and the same 9.5 px name. Only the world's width follows the screen, which is what makes
   // the trail fill the frame instead of being cut on a small phone or stranded on a large one.
   const phoneWorldWidth = Math.max(320, Math.round((viewportWidth || 390) * PHONE_WORLD_PER_PX));
+  const lessonIds = useMemo(() => nodes.map((node) => node.lesson.id), [nodes]);
+  // Geometry overrides only. A background picture changes what the plate paints, not where a stop
+  // stands, so it does not rebuild the world.
+  const designNodes = layout.nodes;
+  const designLinks = layout.links;
+  const designCurve = layout.curve;
+  const design = useMemo(() => {
+    if (phone) return undefined;
+    if (!Object.keys(designNodes).length && !designLinks.length && designCurve === 1) return undefined;
+    // Every drawn link answers, including one bent to 0: a link the admin has placed is the shape
+    // the editor draws, so its straight chord must stay straight instead of taking the generated
+    // road's alternating bow. Only the stops no link mentions keep the default bend.
+    const bows: Record<string, number> = {};
+    for (const link of designLinks) bows[linkKey(link.from, link.to)] = link.bow;
+    return {
+      lessonIds,
+      positions: designNodes,
+      links: designLinks,
+      curve: designCurve,
+      bows,
+    };
+    // The picture is not a dependency: an upload changes what the plate paints, not where a stop
+    // stands, and keeping `layout` out of this list is what stops it rebuilding both Three.js scenes.
+  }, [phone, designNodes, designLinks, designCurve, lessonIds]);
   const world = useMemo(
     () =>
       buildArchipelago(pageDistricts, {
@@ -217,8 +306,11 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
         // tall, so a 784 px band holds ten plaques at the 0.325 camera. This floor only keeps a
         // very short part a full band tall; the plate draws the frozen strip as its first band.
         minHeight: phone ? 2412 : viewportHeight,
+        // A phone keeps its frozen trail: a layout drawn on a 1440 px map has no meaning at a
+        // 390 px camera, and the editor is not offered there.
+        design,
       }),
-    [pageDistricts, worldWidth, phone, phoneWorldWidth, viewportHeight]
+    [pageDistricts, worldWidth, phone, phoneWorldWidth, viewportHeight, design]
   );
   const camera =
     phone && world.width > 0 ? Math.min(1, (viewportWidth || 390) / world.width) : 1;
@@ -263,12 +355,205 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   // repaint the plate for nothing.
   const plateRef = useRef<HTMLCanvasElement | null>(null);
   const paintedKey = useRef('');
+  /**
+   * Take one edit: show it, save the compact form, and treat an empty document as Reset.
+   *
+   * The editor commits once per gesture — a drop, a link, a slider release, an upload — so there is
+   * no stream of writes to debounce. The one policy lives in `learningPathLocal`: it keeps the raw
+   * references separate from the painted document, so a write cannot drop a shipped background or
+   * store a second copy of it. An empty document means "remove my overrides", not "hide the shipped
+   * map": storage is cleared and the design everybody else sees comes back.
+   */
+  const applyLayoutChange = (change: LocalLayoutChange): string | null => {
+    const problem = persistChange(change);
+    if (problem && change.clear) {
+      // Reset all refused storage. Keep the map and the document exactly where they were; an
+      // overlay that showed the shipped design would disagree with the next reload.
+      setSaveNote(problem);
+      return problem;
+    }
+    localOverride.current = change.layout.present;
+    localDocRef.current = change.layout.stored;
+    setLayout(change.layout.shown);
+    setLayoutRevision((value) => value + 1);
+    // An import can introduce a reference this build cannot resolve. Close the editor in the same
+    // transition that stores it, so the page never offers an export that would omit its picture.
+    let ready: boolean | null = null;
+    if (shippedCheckedRef.current) {
+      ready = shippedRef.current
+        ? !hasUnresolvedArtReferences(change.layout.stored, shippedRef.current)
+        : !hasArtReferences(change.layout.stored);
+      setShippedReady(ready);
+    }
+    if (ready === false) {
+      // The recovery card is the only surface left after the editor closes. If the write that
+      // introduced the dormant reference also failed, say so there rather than only in the editor
+      // that is about to unmount.
+      setDiscardError(problem);
+    }
+    setSaveNote(problem);
+    return problem;
+  };
+  const updateLayout = (next: DevLayout): string | null =>
+    applyLayoutChange(
+      withLocalEdit(
+        { stored: localDocRef.current, present: localOverride.current },
+        next,
+        shippedRef.current
+      )
+    );
+  const importLayout = (next: DevLayout): string | null =>
+    applyLayoutChange(withImportedLayout(next, shippedRef.current));
+  /** Try the bounded shipped read once more, without throwing away the dormant document. */
+  const retryShippedLayout = () => {
+    shippedCheckedRef.current = false;
+    setShippedChecked(false);
+    setShippedReady(false);
+    setDiscardArmed(false);
+    setDiscardError(null);
+    setShippedAttempt((value) => value + 1);
+  };
+  /**
+   * Erase the stored local document without exporting it.
+   *
+   * This is the way out of a dormant document: the editor and Export are closed while a reference
+   * cannot resolve, but the admin must still be able to give up the override deliberately. The
+   * first click only arms the control; the second clears storage and returns to the shipped design
+   * (or the generated city when the shipped file could not be read). Nothing is downloaded.
+   */
+  const discardLocalLayout = () => {
+    if (!discardArmed) {
+      setDiscardArmed(true);
+      setDiscardError(null);
+      return;
+    }
+    const change = withDiscardedLayout(shippedRef.current);
+    const problem = persistChange(change);
+    if (problem) {
+      // Storage refused the removal: keep the dormant document and the page exactly as it was, so
+      // the admin can retry after freeing space rather than being told a false success.
+      setDiscardArmed(false);
+      setDiscardError(problem);
+      return;
+    }
+    localOverride.current = change.layout.present;
+    localDocRef.current = change.layout.stored;
+    setLayout(change.layout.shown);
+    setLayoutRevision((value) => value + 1);
+    setShippedReady(true);
+    setDiscardArmed(false);
+    setDiscardError(null);
+    setSaveNote(
+      shippedRef.current && hasDesign(shippedRef.current)
+        ? 'Local design discarded. The shipped design is back.'
+        : 'Local design discarded.'
+    );
+  };
+  useEffect(() => {
+    if (!discardArmed) return;
+    const timeout = window.setTimeout(() => setDiscardArmed(false), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [discardArmed]);
+  // If the picture comes back while the confirmation is armed, the banner disappears; do not leave
+  // a primed discard behind for the next time the editor is blocked.
+  useEffect(() => {
+    if (shippedReady) {
+      setDiscardArmed(false);
+      setDiscardError(null);
+    }
+  }, [shippedReady]);
+  // The card is the only control left when the editor is closed; move focus to it once it appears
+  // so a keyboard or screen-reader user can act without hunting the end of the document.
+  useEffect(() => {
+    if (shippedChecked && !shippedReady) recoveryButtonRef.current?.focus();
+  }, [shippedChecked, shippedReady]);
+  // The role arrives after the first render. Restoring the remembered mode here, rather than only
+  // in the initial state, is what lets an admin who signed in on this visit land back in the editor.
+  useEffect(() => {
+    setDevMode(admin ? readDevMode() : false);
+  }, [admin]);
+  // The design shipped with the build. A local document wins; without one this becomes the map.
+  // A failed or missing file is the generated city, so an older deploy simply keeps working. The
+  // attempt counter lets a transient timeout be retried without reloading the page.
+  useEffect(() => {
+    let cancelled = false;
+    void readShippedLayoutResult().then((read) => {
+      if (cancelled) return;
+      if (!read.ok) {
+        // A missing, offline or invalid file is not a deploy that deliberately ships no design.
+        // Keep the raw local document; when it names shipped pictures, withhold the editor rather
+        // than offer an export that cannot contain their bytes. The next successful load resolves it.
+        shippedRef.current = null;
+        setShippedLayout(null);
+        setShippedReady(!hasArtReferences(localDocRef.current));
+        shippedCheckedRef.current = true;
+        setShippedChecked(true);
+        return;
+      }
+      const shipped = read.layout;
+      shippedRef.current = shipped;
+      setShippedLayout(shipped);
+      const change = withShippedLayout(
+        { stored: localDocRef.current, present: localOverride.current },
+        shipped
+      );
+      localOverride.current = change.layout.present;
+      localDocRef.current = change.layout.stored;
+      setLayout(change.layout.shown);
+      setLayoutRevision((value) => value + 1);
+      // A reference the shipped file cannot fill keeps the document dormant: the map paints what
+      // resolves, but the editor stays closed so an export cannot silently omit the picture.
+      setShippedReady(!hasUnresolvedArtReferences(change.layout.stored, shipped));
+      shippedCheckedRef.current = true;
+      setShippedChecked(true);
+      // A full-copy document is compacted once here; a document already using references is left
+      // alone, so opening the map does not write on every load.
+      const problem = persistChange(change);
+      if (problem) setSaveNote(problem);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [shippedAttempt]);
+  // Another tab is another editor. `storage` is the one notification the browser sends when a tab
+  // writes; without it two open maps hold a snapshot each and the later save erases the other's
+  // moves. Reloading the document here keeps both tabs on the same city.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== DEV_LAYOUT_KEY) return;
+      const state = readDevLayoutResult();
+      const next = withStoredDocument(
+        state.layout,
+        state.present,
+        shippedRef.current
+      );
+      localOverride.current = next.present;
+      localDocRef.current = next.stored;
+      setLayout(next.shown);
+      setLayoutRevision((value) => value + 1);
+      setSaveNote(null);
+      // Another tab must not be able to open the editor before this page has tried to resolve the
+      // reference against the shipped file. Until then readiness stays exactly as it was.
+      if (shippedCheckedRef.current) {
+        setShippedReady(
+          shippedRef.current
+            ? !hasUnresolvedArtReferences(next.stored, shippedRef.current)
+            : !hasArtReferences(next.stored)
+        );
+      }
+      setDiscardArmed(false);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
   useEffect(() => {
     const host = worldRef.current;
     const surface = plateRef.current;
     if (!host || !surface) return;
-    const key = `${world.width}x${world.height}:${phone ? 'phone' : 'wide'}`;
-    if (paintedKey.current === key) return;
+    const key = `${world.width}x${world.height}:${phone ? 'phone' : 'wide'}:${layout.updatedAt}:${layoutRevision}`;
+    // A paint that was cancelled by a re-render leaves the plate drawn but unmarked: the next pass
+    // for the same geometry has to paint it again, or the plate never reports that it is ready.
+    if (paintedKey.current === key && surface.dataset.ready === 'true') return;
     paintedKey.current = key;
     let cancelled = false;
     const box = host.getBoundingClientRect();
@@ -282,6 +567,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
       displayWidth: box.width,
       pixelRatio: window.devicePixelRatio || 1,
       canvas: surface,
+      art: layout.art,
     }).then((painted) => {
       if (cancelled || !painted) return;
       surface.dataset.ready = 'true';
@@ -289,7 +575,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [world, phone]);
+  }, [world, phone, layout, layoutRevision]);
 
   // The 3D ground. `three` is a large dependency and a WebGL context can fail, so the scene is
   // built here rather than at import time: if construction throws, the page keeps its CSS islands and
@@ -779,7 +1065,11 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   const stepDistrict = (delta: number) => travelTo(activeGlobal + delta);
 
   return (
-    <main className="lp-root" data-testid="learning-path">
+    <main
+      className="lp-root"
+      data-testid="learning-path"
+      data-dev={devMode && !phone ? 'true' : undefined}
+    >
       <header className="lp-header">
         <div className="lp-header-copy">
           <p className="lp-kicker">
@@ -803,6 +1093,20 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
             </span>
             <span>one continuous road</span>
           </p>
+          {admin && !phone && shippedReady && !devMode && (
+            <button
+              type="button"
+              className="lp-dev-open"
+              onClick={() => {
+                setDevMode(true);
+                writeDevMode(true);
+              }}
+              data-testid="lp-dev-open"
+            >
+              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+              Developer mode
+            </button>
+          )}
         </div>
         <aside className="lp-aside" aria-label="Your progress through the city">
           <div className="lp-aside-top">
@@ -837,6 +1141,50 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
           </div>
         </aside>
       </header>
+      {shippedChecked &&
+        !shippedReady &&
+        createPortal(
+          <div
+            className="lp-dev-recovery"
+            data-testid="lp-dev-recovery"
+            role="region"
+            aria-label="Local design recovery"
+          >
+            <p id="lp-dev-recovery-copy">
+              This local design uses a shipped picture that is not available right now. Editing and
+              Export are closed so it cannot be dropped. It stays stored; try loading the picture
+              again, or discard the local design instead.
+            </p>
+            {discardError && (
+              <p className="lp-dev-recovery-error" role="alert" data-testid="lp-dev-recovery-error">
+                {discardError}
+              </p>
+            )}
+            <div className="lp-dev-recovery-actions">
+              <button
+                type="button"
+                className="lp-dev-recovery-action"
+                onClick={retryShippedLayout}
+                aria-describedby="lp-dev-recovery-copy"
+                data-testid="lp-dev-recovery-retry"
+              >
+                Try loading again
+              </button>
+              <button
+                ref={recoveryButtonRef}
+                type="button"
+                className="lp-dev-recovery-action"
+                data-confirm={discardArmed ? 'true' : 'false'}
+                onClick={discardLocalLayout}
+                aria-describedby="lp-dev-recovery-copy"
+                data-testid="lp-dev-recovery-discard"
+              >
+                {discardArmed ? 'Discard local design?' : 'Discard local design'}
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
 
       <ul className="lp-legend" aria-label="Platform states">
         <li className="lp-legend-title" aria-hidden="true">
@@ -967,6 +1315,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
           className="lp-world"
           data-testid="lp-world"
           data-stage={stage3d ? '3d' : '2d'}
+          data-dev={devMode && !phone ? 'true' : undefined}
           style={
             phone
               ? { width: `${world.width}px`, height: `${world.height}px`, zoom: camera }
@@ -1056,6 +1405,23 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
               })}
             </div>
           ))}
+
+          {devMode && !phone && shippedReady && (
+            <LearningPathDevOverlay
+              world={world}
+              nodes={nodes}
+              layout={layout}
+              local={localOverride.current}
+              shipped={hasShipped}
+              note={saveNote}
+              onChange={updateLayout}
+              onImport={importLayout}
+              onExit={() => {
+                setDevMode(false);
+                writeDevMode(false);
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -1070,7 +1436,7 @@ export const LearningPathPage: React.FC<LearningPathPageProps> = ({
         </button>
       </footer>
 
-      {selected && !phone && anchor && (
+      {selected && !phone && anchor && !devMode && (
         <LessonPreviewCard
           node={selected}
           total={nodes.length}

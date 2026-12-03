@@ -13,6 +13,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   LANDMARK_POOLS,
   buildLearningPath,
@@ -24,6 +25,49 @@ import {
 } from '../app/src/learningPath.ts';
 import { bandForRows, layoutPath, pathD, pathRows } from '../app/src/learningPathLayout.ts';
 import { buildArchipelago, roadChips } from '../app/src/learningPathIslands.ts';
+import {
+  DEV_LAYOUT_KEY,
+  connectNodes,
+  connectProblem,
+  emptyLayout,
+  linkKey,
+  moveNode,
+  parseLayout,
+  readDevLayout,
+  readDevLayoutResult,
+  resetNode,
+  routeOrder,
+  sanitizeLayout,
+  setCurve,
+  setLinkBow,
+  setTrackArt,
+  shippedArtRef,
+  writeDevLayout,
+} from '../app/src/learningPathDev.ts';
+import { linkApex, linkBowAt } from '../app/src/learningPathRoute.ts';
+import {
+  initialLocalLayout,
+  persistChange,
+  withDiscardedLayout,
+  withImportedLayout,
+  withLocalEdit,
+  withShippedLayout,
+  withStoredDocument,
+} from '../app/src/learningPathLocal.ts';
+import {
+  compactArt,
+  effectiveLayout,
+  hasArtReferences,
+  hasDesign,
+  hasFullShippedArt,
+  hasUnresolvedArtReferences,
+  keepStoredArt,
+  readShippedLayout,
+  readShippedLayoutResult,
+  resolveArt,
+  shippedLayoutUrl,
+} from '../app/src/learningPathShipped.ts';
+import { plateStamps } from '../app/src/components/learningPath/trackPlates.ts';
 import {
   moduleSubjectOf,
   regionForLesson,
@@ -42,6 +86,17 @@ let failed = 0;
 function check(name, fn) {
   try {
     fn();
+    passed += 1;
+    console.log(`  ok ${name}`);
+  } catch (error) {
+    failed += 1;
+    console.error(`  FAIL ${name}\n       ${error.message}`);
+  }
+}
+
+async function checkAsync(name, fn) {
+  try {
+    await fn();
     passed += 1;
     console.log(`  ok ${name}`);
   } catch (error) {
@@ -590,6 +645,693 @@ check('phones get the stacked chain instead of the galaxy', () => {
       'stacked islands overlap'
     );
   }
+});
+
+check('district plates ride the road under the learning path', () => {
+  const island = {
+    index: 0,
+    track: 0,
+    key: 'programming',
+    label: 'Python',
+    short: 'Python',
+    region: 'programming',
+    regions: ['programming'],
+    left: 0,
+    top: 0,
+    w: 1200,
+    h: 400,
+    labelAnchor: 'tl',
+    labelAt: { x: 0, y: 0 },
+    first: 0,
+    last: 2,
+    count: 3,
+    done: 0,
+    nodes: [
+      { x: 0, y: 100, lesson: 0 },
+      { x: 400, y: 100, lesson: 1 },
+      { x: 800, y: 100, lesson: 2 },
+    ],
+  };
+  const stamps = plateStamps(island, 300);
+  // The first plate starts at the track's first stop and repeats at the sampler's spacing, so the
+  // painted street is under every dash rather than near it.
+  assert.deepEqual(stamps.map((stamp) => stamp.x), [0, 300, 600]);
+  assert.ok(stamps.every((stamp) => stamp.y === 100));
+  assert.ok(stamps.every((stamp) => Math.abs(stamp.angle) < 1e-9));
+  // The mirrored rhythm alternates, so a lane shows the district from both approaches instead of
+  // repeating one facade.
+  assert.deepEqual(stamps.map((stamp) => stamp.mirror), [false, true, false]);
+
+  // A lane running right-to-left is folded and mirrored, never turned half a turn: the artwork's
+  // rooftops stay at the top instead of hanging from the ceiling.
+  const back = {
+    ...island,
+    nodes: [
+      { x: 800, y: 100, lesson: 0 },
+      { x: 400, y: 100, lesson: 1 },
+      { x: 0, y: 100, lesson: 2 },
+    ],
+  };
+  const folded = plateStamps(back, 300);
+  assert.deepEqual(folded.map((stamp) => stamp.x), [800, 500, 200]);
+  assert.ok(
+    folded.every((stamp) => Math.abs(stamp.angle) < 1e-9),
+    'a left-going lane was rotated half a turn'
+  );
+  assert.deepEqual(folded.map((stamp) => stamp.mirror), [true, false, true]);
+
+  // A track with a single stop has no segment to walk, but it still gets its district: one plate
+  // on the stop itself, with its street lying east-west under the trail.
+  const lonely = { ...island, nodes: [{ x: 500, y: 200, lesson: 0 }] };
+  const only = plateStamps(lonely, 300);
+  assert.equal(only.length, 1);
+  assert.deepEqual([only[0].x, only[0].y, only[0].angle, only[0].mirror], [500, 200, 0, false]);
+});
+
+// --- developer mode ----------------------------------------------------------------------------
+// The editor is a document of overrides, not a second map: these pin the rules that decide what a
+// link means, what a picture may contain, and that a layout with nothing in it is the old city.
+
+check('developer links reorder the trail without losing a stop', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e'];
+  assert.deepEqual(routeOrder(ids, []), ids, 'no links keeps the curriculum order');
+
+  const joined = connectNodes(emptyLayout(), 'c', 'a');
+  const order = routeOrder(ids, joined.links);
+  assert.equal(order.length, ids.length);
+  assert.equal(order.indexOf('a'), order.indexOf('c') + 1, 'A must follow C');
+
+  // A chain is walked end to end; the stops no link mentions keep their place.
+  const chain = connectNodes(connectNodes(joined, 'a', 'e'), 'e', 'b');
+  assert.deepEqual(routeOrder(ids, chain.links), ['c', 'a', 'e', 'b', 'd']);
+  assert.equal(routeOrder(ids, chain.links).length, ids.length, 'a stop fell off the trail');
+
+  // A link naming a stop this map does not have is ignored rather than creating a gap.
+  assert.equal(routeOrder(['a', 'b'], [{ from: 'a', to: 'z', bow: 0 }]).length, 2);
+});
+
+check('a stop has one follower, and a loop is refused', () => {
+  const layout = connectNodes(connectNodes(emptyLayout(), 'a', 'b'), 'b', 'c');
+  const rerouted = connectNodes(layout, 'a', 'd');
+  assert.deepEqual(
+    rerouted.links.map((link) => [link.from, link.to]),
+    [['b', 'c'], ['a', 'd']],
+    'connecting a second follower must replace the first, not branch the one road'
+  );
+  assert.match(connectProblem(layout.links, 'c', 'a') ?? '', /loop/);
+  assert.equal(connectProblem(rerouted.links, 'c', 'a'), null, 'a dead end is not a loop');
+  assert.equal(connectProblem(rerouted.links, 'a', 'a'), 'A stop cannot follow itself.');
+  assert.equal(connectNodes(rerouted, 'a', 'd'), rerouted, 'a duplicate link must change nothing');
+
+  // A link to a stop that already has a feeder moves the feeder instead of doubling it.
+  const moved = connectNodes(rerouted, 'd', 'c');
+  assert.deepEqual(
+    moved.links.map((link) => [link.from, link.to]),
+    [['a', 'd'], ['d', 'c']],
+    'a link into d must survive d gaining a follower'
+  );
+  const welded = connectNodes(connectNodes(emptyLayout(), 'x', 'b'), 'a', 'b');
+  assert.deepEqual(welded.links.map((link) => [link.from, link.to]), [['a', 'b']]);
+});
+
+check('a layout is clamped, filtered and never trusts its input', () => {
+  const clean = sanitizeLayout({
+    version: 1,
+    curve: 9,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    nodes: {
+      a: { x: 0.5, y: 1.2 },
+      b: { x: 3, y: 0 },
+      c: { x: 'no', y: 1 },
+      d: { x: Number.POSITIVE_INFINITY, y: 0 },
+    },
+    links: [
+      { from: 'a', to: 'a' },
+      { from: 'a', to: 'b', bow: 9 },
+      { from: 'a', to: 'c' },
+      { from: 'b', to: 'c' },
+    ],
+    art: {
+      programming: { src: 'https://example.com/city.jpg', streetCentre: 0.5 },
+      mathematics: { src: 'data:image/jpeg;base64,AAAA', streetCentre: 0.95 },
+    },
+  });
+  assert.equal(clean.curve, 2, 'curvature must be clamped to the slider');
+  assert.deepEqual(Object.keys(clean.nodes), ['a']);
+  assert.deepEqual(clean.nodes.a, { x: 0.5, y: 1.2 });
+  assert.deepEqual(
+    clean.links.map((link) => [link.from, link.to]),
+    [['a', 'b'], ['b', 'c']],
+    'a second follower must be dropped on read'
+  );
+  assert.equal(clean.links[0].bow, 1);
+  assert.equal(clean.art.programming, undefined, 'a remote picture must not ride in the document');
+  assert.ok(clean.art.mathematics, 'an uploaded picture survives');
+  assert.equal(clean.art.mathematics.streetCentre, 0.8, 'the street centre is clamped to its range');
+
+  // Junk and a document from a newer build fall back to the generated city, not to a crash.
+  assert.equal(sanitizeLayout('nope').curve, 1);
+  assert.deepEqual(sanitizeLayout('nope').nodes, {});
+  assert.equal(sanitizeLayout(null).version, 1);
+});
+
+check('moving and resetting a stop is reversible', () => {
+  const width = 1000;
+  let layout = moveNode(emptyLayout(), 'P.1', 250, 400, width);
+  assert.deepEqual(layout.nodes['P.1'], { x: 0.25, y: 0.4 });
+  assert.equal(setCurve(layout, 0.25).curve, 0.25);
+  layout = resetNode(layout, 'P.1');
+  assert.equal(layout.nodes['P.1'], undefined);
+  // Out-of-frame coordinates are clamped to the document's bounds, never stored as a stop the
+  // generator would have to draw outside the map.
+  assert.deepEqual(moveNode(emptyLayout(), 'P.1', 2000, -20, width).nodes['P.1'], { x: 1, y: 0 });
+});
+
+/** Every cubic in a road path, with whether its control points lie on its own chord. */
+function parseCubics(path) {
+  const numbers = (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+  const segments = [];
+  let index = 2;
+  let end = { x: numbers[0], y: numbers[1] };
+  while (index + 5 < numbers.length) {
+    const first = { x: numbers[index], y: numbers[index + 1] };
+    const second = { x: numbers[index + 2], y: numbers[index + 3] };
+    const to = { x: numbers[index + 4], y: numbers[index + 5] };
+    segments.push({
+      flat:
+        Math.hypot(first.x - end.x, first.y - end.y) < 0.01 &&
+        Math.hypot(second.x - to.x, second.y - to.y) < 0.01,
+    });
+    end = to;
+    index += 6;
+  }
+  return segments;
+}
+
+check('a developer layout moves stops, reorders the trail and shapes its curve', () => {
+  const nodes = buildLearningPath({ verified: {} });
+  const districts = pathDistricts(nodes);
+  const lessonIds = nodes.map((node) => node.lesson.id);
+  const base = buildArchipelago(districts, { width: 1400 });
+  const spotOf = (world, lesson) => {
+    for (const island of world.islands) {
+      const point = island.nodes.find((node) => node.lesson === lesson);
+      if (point) return { x: island.left + point.x, y: island.top + point.y };
+    }
+    return null;
+  };
+  const design = (extra = {}) => ({
+    lessonIds,
+    positions: {},
+    links: [],
+    curve: 1,
+    bows: {},
+    ...extra,
+  });
+
+  // A dragged stop lands where it was dropped, and its neighbours do not move.
+  const moved = buildArchipelago(districts, {
+    width: 1400,
+    design: design({ positions: { [lessonIds[0]]: { x: 0.1, y: 0.08 } } }),
+  });
+  const dropped = spotOf(moved, 0);
+  assert.ok(Math.abs(dropped.x - 140) <= 2, `dropped stop x: ${dropped.x}`);
+  assert.ok(Math.abs(dropped.y - 112) <= 2, `dropped stop y: ${dropped.y}`);
+  const before = spotOf(base, 1);
+  const after = spotOf(moved, 1);
+  assert.ok(Math.hypot(before.x - after.x, before.y - after.y) <= 1.5, 'an untouched stop moved');
+
+  // Joining stop 5 → stop 0 walks the trail ... 5, 0 ... rather than the generated order.
+  const reordered = buildArchipelago(districts, {
+    width: 1400,
+    design: design({ links: [{ from: lessonIds[5], to: lessonIds[0], bow: 0 }] }),
+  });
+  const anchor = spotOf(reordered, 5);
+  const joinedStop = spotOf(reordered, 0);
+  const anchorIndex = reordered.points.findIndex(
+    (point) => Math.hypot(point.x - anchor.x, point.y - anchor.y) <= 1.5
+  );
+  const joinedIndex = reordered.points.findIndex(
+    (point) => Math.hypot(point.x - joinedStop.x, point.y - joinedStop.y) <= 1.5
+  );
+  assert.ok(anchorIndex >= 0 && joinedIndex >= 0, 'a joined stop is missing from the route');
+  assert.equal(joinedIndex, anchorIndex + 1, 'the road does not follow the drawn link');
+
+  // Curvature 0 draws straight chords; a link with a bend is still a curve.
+  const straight = buildArchipelago(districts, { width: 1400, design: design({ curve: 0 }) });
+  const flat = parseCubics(straight.road);
+  assert.ok(flat.length > 50, `straight road has ${flat.length} segments`);
+  assert.ok(flat.every((segment) => segment.flat), 'curvature 0 is not a straight road');
+
+  const bowedDesign = {
+    ...design({ curve: 0, links: [{ from: lessonIds[0], to: lessonIds[1], bow: 0.8 }] }),
+    bows: { [linkKey(lessonIds[0], lessonIds[1])]: 0.8 },
+  };
+  const bowed = buildArchipelago(districts, { width: 1400, design: bowedDesign });
+  // At 0% the road is built segment by segment: one quadratic for the bend, straight lines for
+  // everything else. Smoothing the whole path would round the other stretches too, which is exactly
+  // the disagreement the setting is supposed to avoid.
+  const commands = bowed.road.match(/[A-Z]/g) ?? [];
+  assert.equal(
+    commands.filter((command) => command === 'Q').length,
+    1,
+    'the bent link is not a quadratic'
+  );
+  assert.equal(
+    commands.filter((command) => command === 'C').length,
+    0,
+    'a bent link at 0% smoothed the straight stretches'
+  );
+  assert.ok(
+    commands.filter((command) => command === 'L').length >= flat.length - 2,
+    'the chords around a bent link are no longer straight'
+  );
+
+  // A link bent to exactly 0 is a straight chord, and it must not switch smoothing on for the
+  // whole road: curve 0 with a zero-bend link is still a straight road.
+  const zeroBend = buildArchipelago(districts, {
+    width: 1400,
+    design: {
+      ...design({ curve: 0, links: [{ from: lessonIds[0], to: lessonIds[1], bow: 0 }] }),
+      bows: { [linkKey(lessonIds[0], lessonIds[1])]: 0 },
+    },
+  });
+  assert.ok(
+    parseCubics(zeroBend.road).every((segment) => segment.flat),
+    'a zero-bend link made curvature 0 wobble'
+  );
+
+  // A bend stored for a pair that is not consecutive on this map (the layout carries every part)
+  // must not raise this map's smoothing, which would reshape a road it does not belong to.
+  const elsewhere = buildArchipelago(districts, {
+    width: 1400,
+    design: {
+      ...design(),
+      bows: { [linkKey(lessonIds[lessonIds.length - 1], lessonIds[0])]: 0.8 },
+    },
+  });
+  assert.equal(elsewhere.road, base.road, 'a bend on another part changed this page');
+
+  // The default road is untouched: no design is byte-identical to the generated curve.
+  const same = buildArchipelago(districts, { width: 1400, design: design() });
+  assert.equal(same.road, base.road, 'an empty layout must not perturb the generated road');
+});
+
+check('a drawn link bends the same way in every direction', () => {
+  const right = { from: { x: 100, y: 300 }, to: { x: 900, y: 300 } };
+  const left = { from: { x: 900, y: 300 }, to: { x: 100, y: 300 } };
+  const down = { from: { x: 300, y: 100 }, to: { x: 300, y: 900 } };
+  // The handle and the road share `linkApex`, so the value under the pointer must project back to
+  // the slider's value on every heading — not only the rightward links a screenshot happens to show.
+  for (const [name, chord] of Object.entries({ right, left, down })) {
+    const apex = linkApex(chord.from, chord.to, 0.6).apex;
+    assert.ok(
+      Math.abs(linkBowAt(chord.from, chord.to, apex) - 0.6) < 0.001,
+      `${name}: the bend did not round-trip`
+    );
+  }
+  assert.ok(linkApex(right.from, right.to, 1).apex.y > 300, 'rightward bend lost its side');
+  assert.ok(linkApex(left.from, left.to, 1).apex.y < 300, 'a leftward bend must not mirror the road');
+  assert.ok(linkApex(down.from, down.to, 1).apex.x < 300, 'a downward bend must not mirror the road');
+  assert.equal(linkBowAt(right.from, right.to, { x: 500, y: 300 }), 0);
+
+  const bare = emptyLayout();
+  assert.equal(setLinkBow(bare, 'a', 'b', 1), bare, 'bending a link that is not there must not stamp');
+});
+
+check('a layout survives storage, and a blocked store is not a crash', () => {
+  const store = fakeStore();
+  const layout = setCurve(
+    moveNode(emptyLayout('2026-01-01T00:00:00.000Z'), 'P.1', 250, 400, 1000),
+    0.4
+  );
+  assert.equal(writeDevLayout(layout, store), null);
+  const read = readDevLayout(store);
+  assert.equal(read.curve, 0.4);
+  assert.deepEqual(read.nodes['P.1'], { x: 0.25, y: 0.4 });
+
+  // A document from a newer build is left alone instead of half-read, and junk falls back.
+  store.setItem(DEV_LAYOUT_KEY, JSON.stringify({ version: 2, curve: 0.1 }));
+  assert.equal(readDevLayout(store).curve, 1, 'a newer document must not be guessed at');
+  store.setItem(DEV_LAYOUT_KEY, '{not json');
+  assert.equal(readDevLayout(store).curve, 1);
+
+  // A browser that refuses storage still opens the generated city and reports the failed save.
+  assert.equal(readDevLayout(fakeStore({ broken: true })).curve, 1);
+  assert.match(writeDevLayout(layout, fakeStore({ broken: true })) ?? '', /too large|storage/i);
+  assert.match(writeDevLayout(layout, null) ?? '', /local storage/i);
+
+  // Import and storage agree about the version: a newer file is refused, not half-read.
+  assert.equal(parseLayout({ version: 2, curve: 0.1 }), null, 'a newer file was half-read');
+  assert.equal(parseLayout({ version: 1, curve: 0.2 })?.curve, 0.2);
+  assert.equal(parseLayout('nope'), null);
+
+  // An empty local document is not an override: a visitor must still see the shipped design.
+  writeDevLayout(layout, store);
+  assert.equal(readDevLayoutResult(store).present, true);
+  store.setItem(DEV_LAYOUT_KEY, JSON.stringify(emptyLayout()));
+  assert.equal(readDevLayoutResult(store).present, false, 'an empty document hid the shipped map');
+});
+
+check('a local copy of shipped backgrounds is stored once, by reference', () => {
+  // Four 1600x1000 pictures, the amount a shipped design can carry. A local document used to copy
+  // every byte it could see, so the first edit after a shipped design with several backgrounds
+  // could not be saved at all.
+  const picture = (fill) => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000">' +
+      `<rect width="1600" height="1000" fill="${fill}"/>` +
+      `<!--${'x'.repeat(900_000)}--></svg>`;
+    return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+  };
+  const shipped = {
+    ...emptyLayout(),
+    curve: 0.5,
+    nodes: { 'P.1': { x: 0.4, y: 0.3 } },
+    art: {
+      programming: { src: picture('#111111'), streetCentre: 0.49 },
+      electronics: { src: picture('#222222'), streetCentre: 0.49 },
+      cad: { src: picture('#333333'), streetCentre: 0.49 },
+      robotics: { src: picture('#444444'), streetCentre: 0.49 },
+    },
+  };
+  const local = {
+    ...shipped,
+    nodes: { 'P.1': { x: 0.1, y: 0.1 } },
+    art: {
+      ...shipped.art,
+      programming: { ...shipped.art.programming, streetCentre: 0.42 },
+    },
+  };
+  assert.ok(
+    JSON.stringify(local).length > 4_500_000,
+    'the test pictures are too small to stand for a shipped design'
+  );
+  const compact = compactArt(local, shipped);
+  assert.equal(compact.art.programming.src, shippedArtRef('programming'));
+  assert.equal(compact.art.programming.streetCentre, 0.42);
+  assert.equal(compact.art.electronics.src, shippedArtRef('electronics'));
+  const stored = JSON.stringify(compact);
+  assert.ok(
+    stored.length < 5000,
+    `four shipped pictures filled the local document with ${stored.length} chars`
+  );
+  assert.equal(hasArtReferences(compact), true, 'a stored reference was not recognised');
+  assert.equal(hasArtReferences(local), false, 'a full copy looked like a reference');
+  assert.equal(hasUnresolvedArtReferences(compact, shipped), false);
+  assert.equal(
+    hasUnresolvedArtReferences(compact, emptyLayout()),
+    true,
+    'a reference with no shipped picture was not recognised'
+  );
+  assert.equal(hasFullShippedArt(local, shipped), true, 'a full copy was not recognised');
+  assert.equal(
+    hasFullShippedArt(compact, shipped),
+    false,
+    'a compact document would be rewritten on every load'
+  );
+
+  // Resolving hands the page the shipped bytes back, with the local street centre.
+  const resolved = resolveArt(compact, shipped);
+  assert.equal(resolved.art.programming.src, shipped.art.programming.src);
+  assert.equal(resolved.art.programming.streetCentre, 0.42);
+  assert.deepEqual(resolved.nodes['P.1'], { x: 0.1, y: 0.1 });
+
+  // An edit before the shipped design lands keeps the raw references it cannot resolve yet.
+  const early = keepStoredArt(
+    { ...emptyLayout(), nodes: { 'P.1': { x: 0.2, y: 0.2 } } },
+    compact
+  );
+  assert.equal(early.art.programming.src, shippedArtRef('programming'));
+  assert.equal(early.art.electronics.src, shippedArtRef('electronics'));
+  const replaced = keepStoredArt(
+    {
+      ...emptyLayout(),
+      art: { programming: { src: 'data:image/png;base64,AAAA', streetCentre: 0.5 } },
+    },
+    compact
+  );
+  assert.equal(replaced.art.programming.src, 'data:image/png;base64,AAAA');
+  assert.equal(
+    replaced.art.electronics.src,
+    shippedArtRef('electronics'),
+    'an early edit forgot a background it did not touch'
+  );
+
+  // A changed picture keeps its own bytes, and a removed picture stays removed.
+  const changed = {
+    ...local,
+    art: {
+      ...local.art,
+      programming: { ...local.art.programming, src: 'data:image/png;base64,AAAA' },
+    },
+  };
+  assert.equal(compactArt(changed, shipped).art.programming.src, 'data:image/png;base64,AAAA');
+  const removed = { ...local, art: { ...local.art } };
+  delete removed.art.robotics;
+  assert.equal(compactArt(removed, shipped).art.robotics, undefined, 'a removed picture came back');
+
+  // A reference names its own region, and one whose picture this build does not ship is dropped.
+  assert.equal(
+    sanitizeLayout({
+      version: 1,
+      art: { programming: { src: shippedArtRef('electronics'), streetCentre: 0.5 } },
+    }).art.programming,
+    undefined
+  );
+  const withoutShipped = resolveArt(compact, emptyLayout());
+  assert.equal(withoutShipped.art.programming, undefined, 'a reference outlived its picture');
+  assert.deepEqual(withoutShipped.nodes['P.1'], { x: 0.1, y: 0.1 });
+});
+
+check('shipped → local → reset keeps the raw document at every step', () => {
+  const picture = (fill) =>
+    `data:image/svg+xml;base64,${Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="10"><rect width="16" height="10" fill="${fill}"/></svg>`
+    ).toString('base64')}`;
+  const shipped = {
+    ...emptyLayout(),
+    curve: 0.5,
+    nodes: { 'P.1': { x: 0.4, y: 0.3 } },
+    art: { programming: { src: picture('#111111'), streetCentre: 0.49 } },
+  };
+  const compact = {
+    ...shipped,
+    nodes: { 'P.1': { x: 0.1, y: 0.1 } },
+    art: { programming: { src: shippedArtRef('programming'), streetCentre: 0.49 } },
+  };
+
+  // Before the shipped design arrives, the raw reference is stored but not yet paintable.
+  const initial = initialLocalLayout(compact, true);
+  assert.equal(initial.stored.art.programming.src, shippedArtRef('programming'));
+  assert.equal(initial.shown.art.programming, undefined, 'a reference reached the page as an image');
+
+  // A storage event in that window keeps the raw document instead of compacting against nothing.
+  const stored = withStoredDocument(compact, true, null);
+  assert.equal(stored.stored.art.programming.src, shippedArtRef('programming'));
+  assert.equal(stored.shown.art.programming, undefined);
+
+  // An edit before the fetch keeps the pictures it did not touch.
+  const early = withLocalEdit(
+    { stored: compact, present: true },
+    { ...initial.shown, nodes: { 'P.1': { x: 0.2, y: 0.2 } } },
+    null
+  );
+  assert.equal(early.layout.stored.art.programming.src, shippedArtRef('programming'));
+
+  // An imported document is a whole document, not an edit of the current one. If it names a
+  // picture this build does not ship, the reference is preserved as dormant; it is never stripped,
+  // and a document whose only design is that reference must not become an accidental Reset.
+  const importedUnresolved = {
+    ...emptyLayout(),
+    nodes: { 'P.1': { x: 0.3, y: 0.2 } },
+    art: { robotics: { src: shippedArtRef('robotics'), streetCentre: 0.49 } },
+  };
+  const imported = withImportedLayout(importedUnresolved, emptyLayout());
+  assert.equal(imported.clear, false, 'an unresolved import was treated as Reset');
+  assert.equal(imported.layout.present, true);
+  assert.equal(imported.layout.stored.art.robotics.src, shippedArtRef('robotics'));
+  assert.equal(imported.layout.stored.art.programming, undefined, 'old art was merged into an import');
+  assert.equal(imported.write, imported.layout.stored);
+  assert.equal(imported.layout.shown.art.robotics, undefined);
+  const onlyUnresolved = withImportedLayout(
+    { ...emptyLayout(), art: { robotics: { src: shippedArtRef('robotics'), streetCentre: 0.49 } } },
+    emptyLayout()
+  );
+  assert.equal(onlyUnresolved.clear, false, 'a reference-only import erased the document');
+  assert.equal(onlyUnresolved.layout.present, true);
+  assert.equal(onlyUnresolved.layout.stored.art.robotics.src, shippedArtRef('robotics'));
+
+  // The shipped design resolves the reference without rewriting the already-compact document.
+  const after = withShippedLayout({ stored: early.layout.stored, present: true }, shipped);
+  assert.equal(after.write, null, 'a compact document was written again on load');
+  assert.equal(after.clear, false);
+  assert.equal(after.layout.shown.art.programming.src, shipped.art.programming.src);
+  assert.deepEqual(after.layout.shown.nodes['P.1'], { x: 0.2, y: 0.2 });
+
+  // A valid but art-less shipped design (the repository's empty template) must not erase the
+  // reference: keep it raw and dormant, and show only what can resolve.
+  const emptyShipped = withShippedLayout({ stored: compact, present: true }, emptyLayout());
+  assert.equal(emptyShipped.clear, false, 'an empty shipped file erased the background');
+  assert.equal(emptyShipped.layout.present, true);
+  assert.equal(
+    emptyShipped.layout.stored.art.programming.src,
+    shippedArtRef('programming'),
+    'the dormant reference was dropped'
+  );
+  assert.equal(emptyShipped.layout.shown.art.programming, undefined);
+
+  // A storage event while the reference is dormant must preserve it too; that is the path another
+  // tab's write takes, and it must not become an accidental discard.
+  const dormantStored = withStoredDocument(compact, true, emptyLayout());
+  assert.equal(dormantStored.present, true);
+  assert.equal(
+    dormantStored.stored.art.programming.src,
+    shippedArtRef('programming'),
+    'a storage event dropped the dormant reference'
+  );
+  assert.equal(dormantStored.shown.art.programming, undefined);
+
+  // Giving up the local document is a policy transition too: no raw pictures, and the shipped
+  // design becomes the painted one. A browser that refuses the removal reports the failure rather
+  // than letting the page pretend the document is gone.
+  const discarded = withDiscardedLayout(shipped);
+  assert.equal(discarded.clear, true);
+  assert.equal(discarded.layout.present, false);
+  assert.equal(discarded.layout.stored.art.programming, undefined);
+  assert.equal(discarded.layout.shown.art.programming.src, shipped.art.programming.src);
+  const blocked = {
+    getItem: () => null,
+    setItem: () => {},
+    removeItem: () => {
+      throw new Error('storage blocked');
+    },
+  };
+  assert.match(
+    persistChange(withDiscardedLayout(null), blocked) ?? '',
+    /blocks local storage/,
+    'a refused discard was reported as success'
+  );
+
+  // An edit writes the compact form; the painted form keeps the real image.
+  const edited = withLocalEdit(
+    { stored: after.layout.stored, present: true },
+    { ...after.layout.shown, curve: 0.3 },
+    shipped
+  );
+  assert.equal(edited.layout.stored.art.programming.src, shippedArtRef('programming'));
+  assert.equal(edited.write, edited.layout.stored);
+  assert.equal(edited.layout.shown.art.programming.src, shipped.art.programming.src);
+  assert.equal(edited.layout.shown.curve, 0.3);
+
+  // Reset removes the document and shows the shipped design.
+  const reset = withLocalEdit(
+    { stored: edited.layout.stored, present: true },
+    emptyLayout(),
+    shipped
+  );
+  assert.equal(reset.clear, true);
+  assert.equal(reset.write, null);
+  assert.equal(reset.layout.present, false);
+  assert.deepEqual(reset.layout.shown.nodes['P.1'], { x: 0.4, y: 0.3 });
+
+  // A full-copy document migrates once, and persistence follows clear/write.
+  const full = { ...shipped, nodes: { 'P.1': { x: 0.1, y: 0.1 } } };
+  const migrated = withShippedLayout({ stored: full, present: true }, shipped);
+  assert.equal(migrated.write, migrated.layout.stored, 'the full copy was not migrated');
+  assert.equal(migrated.layout.stored.art.programming.src, shippedArtRef('programming'));
+
+  const store = fakeStore();
+  assert.equal(persistChange(edited, store), null);
+  assert.ok(store.getItem(DEV_LAYOUT_KEY));
+  assert.equal(persistChange(reset, store), null);
+  assert.equal(store.getItem(DEV_LAYOUT_KEY), null, 'reset did not remove the stored document');
+});
+
+check('the shipped layout file is a valid version-1 document', () => {
+  const file = JSON.parse(
+    readFileSync(new URL('../app/public/learning-path/layout.json', import.meta.url), 'utf8')
+  );
+  const layout = parseLayout(file);
+  assert.ok(layout, 'the shipped file is not a version-1 document');
+  assert.equal(layout.version, 1);
+  // Emptiness is not the contract: the moment a real design ships, this file is meant to change.
+  // The loader tests above cover the empty and missing cases.
+});
+
+check('the worker serves the shipped design network-first', () => {
+  const worker = readFileSync(new URL('../app/public/sw.js', import.meta.url), 'utf8');
+  assert.ok(
+    worker.includes("url.pathname.endsWith('/learning-path/layout.json')"),
+    'the worker no longer recognises the shipped layout'
+  );
+  const branch = worker.slice(worker.indexOf("endsWith('/learning-path/layout.json')"));
+  assert.ok(
+    branch.includes('networkFirst(request)'),
+    'the shipped layout is not on the network-first path'
+  );
+  assert.match(worker, /async function networkFirst\(request\)/, 'networkFirst is gone');
+});
+
+await checkAsync('the shipped design loads from the app base, and a local override wins', async () => {
+  const shippedDoc = {
+    version: 1,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    curve: 0.5,
+    nodes: { a: { x: 0.2, y: 0.1 } },
+    links: [],
+    art: {},
+  };
+  let requested = '';
+  const request = async (url) => {
+    requested = url;
+    return { ok: true, json: async () => shippedDoc };
+  };
+  const shipped = await readShippedLayout(request, '/repo/');
+  assert.equal(requested, '/repo/learning-path/layout.json');
+  assert.equal(shippedLayoutUrl('/repo'), '/repo/learning-path/layout.json');
+  assert.equal(shipped.curve, 0.5);
+  assert.ok(hasDesign(shipped), 'a moved stop must count as a design');
+
+  // The whole precedence rule in one place: local first, shipped for everyone else, and an empty
+  // local document must not hide the shipped map.
+  assert.equal(effectiveLayout(setCurve(emptyLayout(), 0), true, shipped).curve, 0, 'local lost');
+  assert.equal(effectiveLayout(emptyLayout(), false, shipped).curve, 0.5, 'shipped did not apply');
+  assert.equal(
+    effectiveLayout(emptyLayout(), true, shipped).curve,
+    0.5,
+    'an empty local document hid the shipped map'
+  );
+
+  // A missing file, a newer document and an offline request are all the generated city.
+  const missing = async () => ({ ok: false, json: async () => ({}) });
+  const invalid = async () => ({ ok: true, json: async () => ({ version: 2 }) });
+  const emptyFile = async () => ({ ok: true, json: async () => ({ version: 1 }) });
+  assert.equal((await readShippedLayoutResult(missing, '/repo/')).ok, false);
+  assert.equal((await readShippedLayoutResult(invalid, '/repo/')).ok, false);
+  assert.equal(
+    (await readShippedLayoutResult(emptyFile, '/repo/')).ok,
+    true,
+    'a deliberately empty shipped file was treated as a failed read'
+  );
+  const referenced = async () => ({
+    ok: true,
+    json: async () => ({
+      version: 1,
+      art: { programming: { src: shippedArtRef('programming'), streetCentre: 0.5 } },
+    }),
+  });
+  assert.equal(
+    (await readShippedLayout(referenced, '/repo/')).art.programming,
+    undefined,
+    'a shipped file handed a reference to the plate'
+  );
+  const offline = async () => {
+    throw new Error('offline');
+  };
+  assert.equal((await readShippedLayout(missing, '/')).curve, 1);
+  assert.equal((await readShippedLayout(invalid, '/')).curve, 1);
+  assert.equal((await readShippedLayout(offline, '/')).curve, 1);
 });
 
 console.log(`\nlearning path: ${passed} passed, ${failed} failed`);

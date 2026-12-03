@@ -1,12 +1,15 @@
 import type { Archipelago } from '../../learningPathIslands.ts';
+import type { PathRegionId } from '../../learningPathRegions.ts';
+import { paintTrackPlates, type TrackArt } from './trackPlates.ts';
 
 /**
- * The map's painted plate: the generated cyberpunk city, with the learning path's own road
- * stroked over it from the same geometry the dashes use.
+ * The map's painted ground (`components/learningPath/paintedPlate.ts`).
  *
- * The artwork is a single realistic 2.5D render (`cyberpunk-city.jpg`). The road is not part of
- * the picture — it is drawn here from `world.road`, the polyline that also feeds the dashed SVG
- * and the stop positions, so the street lies exactly under the route on every page and width.
+ * The base artwork is a single 2.5D render of the city, stretched under the whole world. On top of
+ * it `trackPlates` lays one district picture per track along that track's own road, so the learning
+ * path travels down a street that belongs to the district around it. The road itself is not part of
+ * either picture: it is stroked here from `world.road`, the polyline that also feeds the dashes and
+ * the stop positions, so the deck lies exactly under the route on every page and width.
  */
 // Public files travel with the built bundle: Pages serves the app under `/Mechatronics-Roadmap/`,
 // where a root-relative path is a 404 and the plate would fall back to its flat base.
@@ -34,7 +37,7 @@ function loadCity(): Promise<HTMLImageElement | null> {
 }
 
 /**
- * Start the plate's download with the page's own code, not with its first paint.
+ * Start the base plate's download with the page's own code, not with its first paint.
  *
  * The map cannot draw its plate until this one 108 kB JPEG has arrived, and the paint effect used
  * to ask for it only after React had rendered the whole city and measured the world. Requesting it
@@ -61,6 +64,7 @@ export async function paintPlate({
   displayWidth = 0,
   pixelRatio = 1,
   canvas,
+  art = {},
 }: {
   world: Archipelago;
   band: number;
@@ -72,6 +76,8 @@ export async function paintPlate({
   pixelRatio?: number;
   /** The element in the map to paint into. */
   canvas: HTMLCanvasElement;
+  /** Developer mode's per-track pictures, replacing the shipped art for those tracks. */
+  art?: Partial<Record<PathRegionId, TrackArt>>;
 }): Promise<boolean> {
   void band;
   const w = Math.max(1, Math.round(world.width));
@@ -165,8 +171,29 @@ export async function paintPlate({
     ctx.fillRect(0, 0, w, h);
   }
 
+  const road = new Path2D(world.road);
+  // The road goes down with the base, so the map is complete while the districts download; it is
+  // stroked again over the districts, which cover the deck they were laid over.
+  paintRoad(ctx, road, compact, scale);
+
+  await paintTrackPlates(ctx, world, compact, art);
+
   // Seat the city into the map: darken the far top and bottom so the HUD and legend read,
   // and cool the whole plate toward the route's neon rather than leaving a raw photo.
+  paintVignette(ctx, w, h);
+  // The final deck goes over whatever ground arrived last — the districts, or the base when they
+  // could not be loaded, which is why this is not conditional.
+  paintRoad(ctx, road, compact, scale);
+
+  return true;
+}
+
+/** The map's own dusk: a thin veil at the top and bottom so the floating HUD reads over the city. */
+function paintVignette(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number
+): void {
   const vignette = ctx.createLinearGradient(0, 0, 0, h);
   vignette.addColorStop(0, 'rgba(4,7,16,0.06)');
   vignette.addColorStop(0.32, 'rgba(4,7,16,0.01)');
@@ -174,14 +201,9 @@ export async function paintPlate({
   vignette.addColorStop(1, 'rgba(4,7,16,0.14)');
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, w, h);
-
-  const road = new Path2D(world.road);
-  paintRoad(ctx, road, compact, scale);
-
-  return true;
 }
 
-/** The road along the learning path: wide dark deck, neon kerb lines, plazas on the chips. */
+/** The road along the learning path: wide dark deck, neon kerb lines, a lit core. */
 function paintRoad(
   ctx: CanvasRenderingContext2D,
   path: Path2D,
