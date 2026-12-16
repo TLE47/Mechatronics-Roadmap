@@ -1,7 +1,7 @@
 {
   "name": "mechalab",
   "private": true,
-  "version": "4.24.2",
+  "version": "4.25.0",
   "type": "module",
   "scripts": {
     "predev": "python3 scripts/generate_python_lessons_data.py && python3 scripts/generate_learning_resources.py",
@@ -23,7 +23,6 @@
     "test:micro": "node --experimental-strip-types scripts/test_micro.mjs",
     "test:e2e:micro": "node --experimental-strip-types scripts/e2e_micro.mjs",
     "test:e2e:learning-path": "node --experimental-strip-types scripts/e2e_learning_path.mjs",
-    "test:e2e:shipped-layout": "node --experimental-strip-types scripts/e2e_shipped_layout.mjs",
     "check:micro-debug": "node scripts/check_micro_debug_absent.mjs",
     "test:studio": "node --experimental-strip-types scripts/test_studio.mjs",
     "test:worker": "node --experimental-strip-types scripts/test_worker.mjs",
@@ -220,7 +219,6 @@
     "@radix-ui/react-dialog": "^1.3.1",
     "@replit/codemirror-vim": "^6.4.0",
     "@supabase/supabase-js": "^2.118.0",
-    "@types/three": "^0.180.0",
     "avr8js": "^0.21.1",
     "cmdk": "^1.1.1",
     "katex": "^0.16.21",
@@ -228,7 +226,6 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "sonner": "^2.0.8",
-    "three": "^0.180.0",
     "vaul": "^1.1.2"
   },
   "devDependencies": {

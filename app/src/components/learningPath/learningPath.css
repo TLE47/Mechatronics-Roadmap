@@ -1,7787 +1,1026 @@
 /*
- * The Learning Path's world (`components/learningPath/learningPath.css`).
+ * The Lessons page (`components/learningPath/learningPath.css`).
  *
- * This is the city, not the dashboard: a wide daylight map with grass, water, trees and a warm road,
- * large full-colour landmarks and labels that read like destination signs. The palette is local to
- * this page on purpose — the shell's four themes keep their ink and chrome, while the illustrated
- * world stays a bright place to explore in all of them.
+ * A plain course list in the app's own tokens: a short header with progress and the next lesson,
+ * a search field, a sticky course map on wide screens, and 21 parts of full-width rows. The route
+ * rail is the one strong graphic: a 2 px line with a stop per lesson, emerald behind verified
+ * rows, amber at the current one, hollow for open lessons.
  *
- * Geometry still comes from `learningPathLayout`; this sheet only dresses the points. Every node is a
- * button with its name visible, every district is a card and a band, and the world is one continuous
- * percentage canvas, so the art never changes the curriculum order.
+ * Breakpoint: 1024 px. At or above it the course map is a sticky left column; below it the map is
+ * a toggle above the list and everything is one column. No fixed heights, no horizontal scroll.
  */
 
 .lp-root {
-  --lp-ink: #173f36;
-  --lp-ink-2: #2d5c4e;
-  --lp-muted: #4c6e63;
-  --lp-cream: #fffaf0;
-  --lp-paper: #fffdf7;
-  --lp-sky: #cceff9;
-  --lp-grass: #a8d98d;
-  --lp-grass-deep: #78b96f;
-  --lp-road: #f3ddb0;
-  --lp-road-edge: #caa36b;
-  --lp-teal: #2e9e8f;
-  --lp-teal-deep: #1f6f65;
-  --lp-coral: #ef826a;
-  --lp-gold: #f6c94c;
-  --lp-leaf: #4d9855;
-  position: relative;
-  min-height: 100vh;
-  overflow-x: clip;
-  padding: 22px clamp(14px, 2.2vw, 32px) 64px;
-  color: var(--lp-ink);
-  background:
-    radial-gradient(70% 32% at 50% 0%, #fff7d8, transparent 74%),
-    linear-gradient(180deg, #e7f4ec 0%, #edf7ef 42%, #e5f2e8 100%);
-}
-
-.lp-header,
-.lp-legend,
-.lp-districts,
-.lp-world,
-.lp-foot {
+  --lp-max: 1220px;
+  --lp-rail-w: 26px;
+  --lp-stop-center: 22px;
   width: 100%;
-  max-width: 1800px;
-  margin-right: auto;
-  margin-left: auto;
+  max-width: var(--lp-max);
+  margin: 0 auto;
+  padding: 14px clamp(14px, 2.4vw, 32px) 72px;
+  color: var(--text);
 }
 
-/* ---- The welcome sign ---- */
+/* ---------- Header ---------- */
 
 .lp-header {
-  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(310px, 0.7fr);
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 336px);
   gap: clamp(20px, 3vw, 44px);
-  align-items: end;
-  overflow: hidden;
-  margin-top: 4px;
-  padding: clamp(22px, 2.6vw, 38px) clamp(22px, 3vw, 42px);
-  border-radius: 30px;
-  background:
-    radial-gradient(circle at 86% 12%, #ffe39a 0 12%, transparent 13%),
-    radial-gradient(circle at 92% 8%, #fff0bd 0 20%, transparent 21%),
-    linear-gradient(135deg, #fffdf3 0%, #f4fbeb 58%, #dff2e2 100%);
-  box-shadow:
-    0 20px 50px -26px rgb(43 90 61 / 0.55),
-    0 4px 0 rgb(255 255 255 / 0.7) inset,
-    0 0 0 2px rgb(64 113 82 / 0.12);
+  align-items: start;
+  padding: clamp(14px, 2.4vw, 30px) 0 clamp(16px, 2vw, 24px);
+  border-bottom: 1px solid var(--border-soft);
 }
 
-.lp-header::after {
-  position: absolute;
-  right: -30px;
-  bottom: -54px;
-  width: 360px;
-  height: 200px;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse at 40% 40%, #c3e6ad 0 45%, transparent 46%),
-    radial-gradient(ellipse at 74% 58%, #a6d98e 0 40%, transparent 41%);
-  opacity: 0.45;
-  content: '';
-  pointer-events: none;
-}
-
-.lp-header-copy,
-.lp-aside {
-  position: relative;
-  z-index: 1;
-}
-
-.lp-header-copy {
-  max-width: 900px;
-}
-
-.lp-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 0 10px;
-  color: #a84533;
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-
-.lp-kicker svg {
-  width: 16px;
-  height: 16px;
-}
-
-.lp-title {
-  max-width: 17ch;
-  margin: 0;
-  color: #163d34;
-  font-family: var(--font-display);
-  font-size: clamp(2.15rem, 4.2vw, 4rem);
-  font-weight: 800;
-  line-height: 0.98;
-  letter-spacing: -0.035em;
-}
-
-.lp-sub {
-  max-width: 72ch;
-  margin: 16px 0 0;
-  color: #40655b;
-  font-size: clamp(14px, 1.15vw, 16px);
-  line-height: 1.55;
-}
-
-.lp-header-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 18px;
-}
-
-.lp-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 30px;
-  padding: 4px 11px;
-  border: 1px solid rgb(56 103 73 / 0.18);
-  border-radius: 999px;
-  background: #fffdf5;
-  color: #3f6558;
-  font-size: 11.5px;
+.lp-eyebrow {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: 600;
-  box-shadow: 0 2px 0 rgb(76 123 88 / 0.12);
-}
-
-.lp-badge strong {
-  color: #1c493b;
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-}
-
-.lp-badge-muted {
-  border-style: dashed;
-  background: transparent;
-  box-shadow: none;
-  color: #5c786c;
-}
-
-.lp-aside {
-  display: grid;
-  gap: 7px;
-  min-width: 0;
-  padding: 19px;
-  border-radius: 22px;
-  background: linear-gradient(150deg, #215c4e, #17483f);
-  color: #f6fff7;
-  box-shadow:
-    0 12px 26px -16px rgb(18 55 43 / 0.75),
-    0 1px 0 rgb(255 255 255 / 0.16) inset;
-}
-
-.lp-aside-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.lp-aside-label {
-  color: #b8ddc9;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-}
-
-.lp-aside-percent {
-  color: #ffd978;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.lp-progress {
-  margin: 0;
-  color: #ffffff;
-  font-family: var(--font-display);
-  font-size: clamp(19px, 1.7vw, 24px);
-  font-weight: 750;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.lp-meter {
-  height: 9px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.16);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.18);
-}
-
-.lp-meter-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #ffd978, #ffb35c);
-  transition: width 0.3s ease;
-}
-
-.lp-aside-note {
-  margin: 1px 0 5px;
-  color: #c9e6d5;
-  font-size: 11.5px;
-  line-height: 1.45;
-}
-
-.lp-runner-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 43px;
-  padding: 8px 15px;
-  border: 0;
-  border-radius: 12px;
-  background: #ffd166;
-  color: #23491c;
-  font-size: 12.5px;
-  font-weight: 800;
-  text-align: center;
-  box-shadow: 0 3px 0 #c69731;
-  cursor: pointer;
-  transition:
-    transform 0.15s ease,
-    background 0.15s ease;
-}
-
-.lp-runner-link:hover {
-  background: #ffe19a;
-  color: #173b13;
-  transform: translateY(-1px);
-}
-
-.lp-runner-link:active {
-  transform: translateY(1px);
-  box-shadow: 0 1px 0 #c69731;
-}
-
-/* ---- The key ---- */
-
-.lp-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 22px;
-  align-items: center;
-  margin-top: 18px;
-  padding: 11px 6px 12px;
-  border-bottom: 2px solid rgb(67 111 82 / 0.16);
-  list-style: none;
-}
-
-.lp-legend-title {
-  color: #a84533;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.lp-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: #416258;
-  font-size: 12px;
-}
-
-.lp-legend-dot {
-  width: 10px;
-  height: 10px;
-  border: 2px solid #fffdf7;
-  border-radius: 50%;
-  background: #8a9d92;
-  box-shadow: 0 0 0 1px rgb(40 77 56 / 0.22);
-}
-
-.lp-legend-item[data-state='completed'] .lp-legend-dot {
-  background: #37935b;
-}
-.lp-legend-item[data-state='current'] .lp-legend-dot {
-  background: #e6a51b;
-}
-.lp-legend-item[data-state='available'] .lp-legend-dot {
-  background: #2d9b8d;
-}
-.lp-legend-item[data-state='locked'] .lp-legend-dot {
-  background: #d6ded6;
-}
-
-.lp-legend-name {
-  color: #244c40;
-  font-weight: 700;
-}
-
-.lp-legend-note {
-  color: #526f63;
-}
-
-/* ---- The district board ---- */
-
-.lp-districts {
-  margin-top: 20px;
-  padding: clamp(14px, 1.6vw, 20px);
-  border-radius: 26px;
-  background:
-    linear-gradient(180deg, rgb(255 253 247 / 0.94), rgb(245 252 240 / 0.94));
-  box-shadow:
-    0 10px 26px -22px rgb(43 88 60 / 0.55),
-    0 0 0 1px rgb(69 113 83 / 0.12) inset;
-}
-
-.lp-districts-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 8px 24px;
-  margin-bottom: 11px;
-}
-
-.lp-districts-eyebrow {
-  margin: 0 0 2px;
-  color: #a84533;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-
-.lp-districts-title {
-  margin: 0;
-  color: #183f35;
-  font-family: var(--font-display);
-  font-size: clamp(17px, 1.5vw, 21px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.lp-districts-hint {
-  max-width: 48ch;
-  margin: 0;
-  color: #557468;
-  font-size: 11.5px;
-  line-height: 1.4;
-}
-
-.lp-district-jump {
-  display: none;
-}
-
-.lp-districts-track {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(146px, 1fr));
-  gap: 8px;
-}
-
-.lp-district-chip {
-  display: grid;
-  grid-template-areas:
-    'name count'
-    'full full'
-    'meter meter';
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px 7px;
-  align-items: center;
-  min-height: 68px;
-  padding: 8px 10px 9px;
-  border: 2px solid transparent;
-  border-radius: 14px;
-  background: #fffdf7;
-  color: #234b3f;
-  text-align: left;
-  box-shadow: 0 2px 0 rgb(84 126 93 / 0.16);
-  cursor: pointer;
-  transition:
-    transform 0.14s ease,
-    border-color 0.14s ease,
-    background 0.14s ease;
-}
-
-.lp-district-chip:hover {
-  border-color: #c7a45c;
-  background: #fffbe9;
-  transform: translateY(-1px);
-}
-
-.lp-district-chip[data-active='true'] {
-  border-color: #d5a52e;
-  background: linear-gradient(135deg, #fff4c7, #fffdf4);
-  box-shadow:
-    0 0 0 3px rgb(237 184 54 / 0.18),
-    0 3px 0 #d7b86e;
-  transform: translateY(-2px);
-}
-
-.lp-district-chip:focus-visible {
-  outline: 3px solid #1f5c4c;
-  outline-offset: 2px;
-}
-
-.lp-district-name {
-  grid-area: name;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: #e8f3e1;
-  color: #285b49;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
-.lp-district-chip[data-active='true'] .lp-district-name {
-  background: #ffd978;
-  color: #4f3a0a;
-}
-
-.lp-district-full {
-  grid-area: full;
-  display: -webkit-box;
-  overflow: hidden;
-  color: #35594d;
-  font-size: 11.8px;
-  font-weight: 600;
-  line-height: 1.22;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.lp-district-count {
-  grid-area: count;
-  color: #58766a;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.lp-district-meter {
-  grid-area: meter;
-  display: block;
-  height: 5px;
-  overflow: hidden;
-  margin-top: 4px;
-  border-radius: 999px;
-  background: #e4eee2;
-}
-
-.lp-district-meter-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #58a96d, #98c95f);
-}
-
-/* ---- The world ---- */
-
-.lp-world {
-  --lp-row-h: 360px;
-  position: relative;
-  isolation: isolate;
-  height: calc(var(--lp-rows, 2) * var(--lp-row-h));
-  margin-top: 20px;
-  overflow: hidden;
-  border-radius: 34px;
-  background:
-    linear-gradient(180deg, #cceff9 0%, #e7f7e4 320px, #a9d98d 760px, #95cb7e 100%);
-  box-shadow:
-    0 30px 70px -42px rgb(39 78 52 / 0.72),
-    0 0 0 2px rgb(255 255 255 / 0.36) inset;
-}
-
-.lp-world::before {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background:
-    radial-gradient(60% 18% at 50% 0%, rgb(255 255 255 / 0.52), transparent 80%),
-    linear-gradient(180deg, transparent 0 70%, rgb(39 82 48 / 0.06) 100%);
-  content: '';
-  pointer-events: none;
-}
-
-.lp-sky {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: 0;
-  height: clamp(300px, 32vw, 470px);
-  opacity: 0.95;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(180deg, #000 0 70%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0 70%, transparent 100%);
-}
-
-.lp-sky svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.lp-world-ground {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  opacity: 0.8;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 420px);
-  mask-image: linear-gradient(180deg, transparent 0, #000 420px);
-}
-
-.lp-road {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.lp-road-curb {
-  fill: none;
-  stroke: var(--lp-road-edge);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 32;
-  opacity: 0.44;
-}
-
-.lp-road-bed {
-  fill: none;
-  stroke: var(--lp-road);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 27;
-  opacity: 1;
-}
-
-.lp-road-line {
-  fill: none;
-  stroke: #fff9e9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 3;
-  opacity: 0.62;
-}
-
-/* ---- District terrain ---- */
-
-.lp-band {
-  position: absolute;
-  right: 0;
-  left: 0;
-  z-index: 1;
-  border-top: 3px solid rgb(255 255 255 / 0.3);
-  pointer-events: none;
-}
-
-.lp-band::before {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.18), transparent 26%),
-    var(--band, var(--lp-grass));
-  opacity: 0.24;
-  content: '';
-}
-
-.lp-band[data-active='true']::before {
-  opacity: 0.34;
-}
-
-.lp-band[data-region='programming'] {
-  --band: #ffd166;
-}
-.lp-band[data-region='electronics'] {
-  --band: #78cfe3;
-}
-.lp-band[data-region='robotics'] {
-  --band: #f59e86;
-}
-.lp-band[data-region='cad'] {
-  --band: #c5adeb;
-}
-.lp-band[data-region='mathematics'] {
-  --band: #a8da7f;
-}
-
-.lp-band-label {
-  position: absolute;
-  top: 13px;
-  left: 18px;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: calc(100% - 36px);
-  padding: 5px 11px 5px 5px;
-  border: 1px solid rgb(48 88 64 / 0.16);
-  border-radius: 999px;
-  background: #fffdf7;
-  color: #33574b;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.075em;
-  line-height: 1.1;
-  text-transform: uppercase;
-  box-shadow:
-    0 3px 0 rgb(76 116 82 / 0.14),
-    0 1px 0 rgb(255 255 255 / 0.8) inset;
-}
-
-.lp-band-number {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 21px;
-  height: 21px;
-  border-radius: 50%;
-  background: #ffd166;
-  color: #4d3a0a;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-}
-
-.lp-band-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lp-band-count {
-  flex: none;
-  padding-left: 2px;
-  color: #526f63;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0;
-}
-
-/* ---- Trees, ponds and workshops behind the route ---- */
-
-.lp-district-scenery {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.lp-tree {
-  position: absolute;
-  width: 46px;
-  height: 64px;
-  opacity: 0.92;
-  transform-origin: 50% 100%;
-}
-
-.lp-tree::before {
-  position: absolute;
-  bottom: 0;
-  left: 20px;
-  width: 7px;
-  height: 25px;
-  border-radius: 4px;
-  background: #886643;
-  content: '';
-}
-
-.lp-tree::after {
-  position: absolute;
-  bottom: 17px;
-  left: 0;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 36% 28%, #91d37a 0 28%, #67b267 29% 68%, #468c50 69%);
-  box-shadow:
-    -13px 10px 0 -5px #6ab568,
-    13px 11px 0 -6px #4f9857;
-  content: '';
-}
-
-.lp-tree-a {
-  top: 25%;
-  left: 2.2%;
-  transform: scale(0.92);
-}
-
-.lp-tree-b {
-  top: 61%;
-  right: 2.3%;
-  transform: scale(1.08);
-}
-
-.lp-tree-c {
-  bottom: 5%;
-  left: 7%;
-  transform: scale(0.72);
-}
-
-.lp-district-scenery[data-variant='1'] .lp-tree-a {
-  top: 63%;
-  left: 2.5%;
-}
-.lp-district-scenery[data-variant='1'] .lp-tree-b {
-  top: 22%;
-  right: 2.4%;
-}
-.lp-district-scenery[data-variant='2'] .lp-tree-a {
-  top: 36%;
-  left: 2.4%;
-}
-.lp-district-scenery[data-variant='2'] .lp-tree-b {
-  top: 72%;
-  right: 3.2%;
-}
-.lp-district-scenery[data-variant='3'] .lp-tree-a {
-  top: 68%;
-  left: 2.2%;
-}
-.lp-district-scenery[data-variant='3'] .lp-tree-b {
-  top: 30%;
-  right: 2.2%;
-}
-
-.lp-bg-tower {
-  position: absolute;
-  width: 52px;
-  height: 128px;
-  border-radius: 8px 8px 3px 3px;
-  background: #a6cfc4;
-  opacity: 0.38;
-  box-shadow: inset -9px 0 rgb(63 106 88 / 0.16);
-}
-
-.lp-bg-tower::before {
-  position: absolute;
-  inset: 15px 9px 24px;
-  background-image:
-    linear-gradient(90deg, transparent 0 6px, #f4fbf4 6px 11px, transparent 11px 17px),
-    linear-gradient(180deg, #f4fbf4 0 7px, transparent 7px 16px);
-  background-size: 17px 16px;
-  content: '';
-  opacity: 0.82;
-}
-
-.lp-bg-tower::after {
-  position: absolute;
-  top: -12px;
-  left: 6px;
-  width: 40px;
-  height: 15px;
-  border-radius: 5px;
-  background: #86b7ab;
-  content: '';
-}
-
-.lp-bg-tower-a {
-  top: 12%;
-  left: 4.2%;
-}
-
-.lp-bg-tower-b {
-  top: 48%;
-  right: 4.6%;
-  width: 62px;
-  height: 168px;
-}
-
-.lp-district-scenery[data-variant='1'] .lp-bg-tower-a {
-  top: 58%;
-}
-.lp-district-scenery[data-variant='1'] .lp-bg-tower-b {
-  top: 14%;
-}
-.lp-district-scenery[data-variant='2'] .lp-bg-tower-a {
-  top: 30%;
-}
-.lp-district-scenery[data-variant='2'] .lp-bg-tower-b {
-  top: 62%;
-}
-.lp-district-scenery[data-variant='3'] .lp-bg-tower-a {
-  top: 72%;
-}
-.lp-district-scenery[data-variant='3'] .lp-bg-tower-b {
-  top: 25%;
-}
-
-.lp-flower-bed {
-  position: absolute;
-  width: 70px;
-  height: 15px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 12% 60%, #f3a06f 0 3px, transparent 4px),
-    radial-gradient(circle at 30% 35%, #ffd166 0 3px, transparent 4px),
-    radial-gradient(circle at 48% 65%, #ee879a 0 3px, transparent 4px),
-    radial-gradient(circle at 66% 40%, #ffd166 0 3px, transparent 4px),
-    radial-gradient(circle at 86% 62%, #f3a06f 0 3px, transparent 4px),
-    #77b96b;
-  opacity: 0.82;
-}
-
-.lp-flower-bed-a {
-  top: 38%;
-  left: 6%;
-}
-
-.lp-flower-bed-b {
-  top: 77%;
-  right: 7%;
-}
-
-.lp-pond {
-  position: absolute;
-  top: 45%;
-  right: 8%;
-  width: 92px;
-  height: 29px;
-  border: 4px solid #d8e8bb;
-  border-radius: 50%;
-  background: #7ed0df;
-  box-shadow:
-    inset 0 5px 0 rgb(255 255 255 / 0.22),
-    0 4px 0 rgb(63 123 72 / 0.18);
-}
-
-.lp-district-scenery[data-variant='3'] .lp-pond {
-  top: 68%;
-  right: auto;
-  left: 7%;
-}
-
-/* ---- A destination ---- */
-
-.lp-node {
-  position: absolute;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  align-items: center;
-  width: max-content;
-  max-width: 302px;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  scroll-margin-top: calc(var(--header-h, 57px) + 5.4rem);
-  transform: translate(-50%, -50%);
-}
-
-.lp-platform {
-  position: relative;
-  display: grid;
-  place-items: end center;
-  width: 238px;
-  height: 218px;
-  padding-bottom: 9px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  transition: transform 0.18s ease;
-}
-
-.lp-platform::before {
-  position: absolute;
-  right: 6%;
-  bottom: 7px;
-  left: 6%;
-  z-index: 0;
-  height: 53%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 28%, #bde79f 0 42%, #8bcd7f 43% 68%, #67ac69 69%);
-  box-shadow:
-    0 13px 0 #5d9a5f,
-    0 22px 22px -12px rgb(38 81 44 / 0.55),
-    inset 0 2px 0 rgb(255 255 255 / 0.34);
-  content: '';
-  transition: box-shadow 0.18s ease;
-}
-
-.lp-platform-shadow {
-  position: absolute;
-  right: 8%;
-  bottom: 1px;
-  left: 8%;
-  z-index: 0;
-  height: 22px;
-  border-radius: 50%;
-  background: rgb(40 80 44 / 0.18);
-  filter: blur(6px);
-}
-
-.lp-plaza {
-  position: absolute;
-  right: 18%;
-  bottom: 24px;
-  left: 18%;
-  z-index: 1;
-  height: 26%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 40%, rgb(255 244 207 / 0.78), transparent 70%);
-}
-
-.lp-art {
-  position: relative;
-  z-index: 2;
-  bottom: 0;
-  display: block;
-  width: 216px;
-  height: 206px;
-  overflow: visible;
-  filter: drop-shadow(0 7px 6px rgb(36 73 43 / 0.22));
-  transition:
-    transform 0.18s ease,
-    filter 0.18s ease;
-}
-
-.lp-node:hover .lp-platform,
-.lp-node:focus-visible .lp-platform {
-  transform: translateY(-4px);
-}
-
-.lp-node:hover .lp-art {
-  transform: translateY(-2px) scale(1.015);
-}
-
-.lp-node:focus-visible {
-  outline: none;
-}
-
-.lp-node:focus-visible .lp-platform::before {
-  box-shadow:
-    0 0 0 5px #174f42,
-    0 13px 0 #5d9a5f,
-    0 22px 22px -12px rgb(38 81 44 / 0.55);
-}
-
-.lp-node[data-state='current'] .lp-platform::before {
-  box-shadow:
-    0 0 0 5px #f6c94c,
-    0 0 0 10px rgb(246 201 76 / 0.28),
-    0 13px 0 #5d9a5f,
-    0 22px 22px -12px rgb(38 81 44 / 0.55);
-}
-
-.lp-node[data-state='completed'] .lp-platform::before {
-  box-shadow:
-    0 0 0 3px #4b9d63,
-    0 13px 0 #5d9a5f,
-    0 22px 22px -12px rgb(38 81 44 / 0.55),
-    inset 0 2px 0 rgb(255 255 255 / 0.4);
-}
-
-.lp-node[data-state='available'] .lp-platform::before {
-  box-shadow:
-    0 0 0 2px rgb(45 155 141 / 0.42),
-    0 13px 0 #5d9a5f,
-    0 22px 22px -12px rgb(38 81 44 / 0.55);
-}
-
-.lp-node[data-state='locked'] .lp-platform::before {
-  background: radial-gradient(ellipse at 50% 28%, #c5d6bb 0 42%, #a8bea3 43% 68%, #8aa184 69%);
-  box-shadow:
-    0 13px 0 #7e9877,
-    0 22px 22px -12px rgb(38 81 44 / 0.4);
-}
-
-.lp-node[data-state='locked'] .lp-art {
-  filter: grayscale(0.46) saturate(0.5) drop-shadow(0 7px 6px rgb(36 73 43 / 0.16));
-  opacity: 0.64;
-}
-
-.lp-node[data-state='locked'] .lp-label {
-  border-color: rgb(79 105 82 / 0.18);
-  background: #f0f3e9;
-  color: #526a5a;
-}
-
-.lp-node[data-selected='true'] .lp-platform::before {
-  box-shadow:
-    0 0 0 5px #e48160,
-    0 0 0 10px rgb(228 129 96 / 0.22),
-    0 13px 0 #5d9a5f,
-    0 22px 22px -12px rgb(38 81 44 / 0.55);
-}
-
-.lp-spark {
-  position: absolute;
-  z-index: 4;
-  width: 12px;
-  height: 12px;
-  background: #ffd45c;
-  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-  filter: drop-shadow(0 1px 0 #b8801f);
-}
-
-.lp-spark-a {
-  top: 22px;
-  right: 25px;
-}
-
-.lp-spark-b {
-  top: 48px;
-  left: 22px;
-  width: 8px;
-  height: 8px;
-}
-
-.lp-spark-c {
-  top: 70px;
-  right: 14px;
-  width: 7px;
-  height: 7px;
-}
-
-.lp-mark {
-  position: absolute;
-  top: 20px;
-  right: 14px;
-  z-index: 5;
-  width: 27px;
-  height: 27px;
-  padding: 4px;
-  border: 2px solid #fffdf7;
-  border-radius: 50%;
-  background: #fffdf7;
-  box-shadow: 0 2px 0 rgb(47 92 62 / 0.2);
-}
-
-.lp-mark-check {
-  color: #2e8f50;
-  background: #e9f7e4;
-}
-
-.lp-mark-lock {
-  color: #6f8176;
-  background: #f1f5ed;
-}
-
-.lp-label {
-  display: inline-flex;
-  align-items: flex-start;
-  gap: 7px;
-  max-width: 292px;
-  min-height: 32px;
-  padding: 6px 10px 6px 6px;
-  border: 1px solid rgb(48 87 67 / 0.2);
-  border-radius: 12px;
-  background: #fffdf7;
-  color: #1b4438;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.24;
-  text-align: left;
-  box-shadow:
-    0 3px 0 rgb(68 108 76 / 0.18),
-    0 1px 0 rgb(255 255 255 / 0.8) inset;
-}
-
-.lp-number {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 21px;
-  height: 21px;
-  margin-top: 0;
-  border-radius: 50%;
-  background: #ffd166;
-  color: #4d3a07;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.lp-node[data-state='completed'] .lp-number {
-  background: #d7efcc;
-  color: #2b6b3d;
-}
-
-.lp-node[data-state='current'] .lp-label {
-  border-color: #d3a52e;
-  background: #fff8db;
-  box-shadow: 0 3px 0 #d5b66e;
-}
-
-.lp-name {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-
-.lp-now {
-  margin-top: 1px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: #ffd166;
-  color: #4d3707;
-  font-size: 9.5px;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  box-shadow: 0 2px 0 rgb(145 106 24 / 0.28);
-}
-
-/* ---- Landmark palette ---- */
-
-.lp-art-shadow {
-  fill: rgb(46 82 51 / 0.2);
-}
-
-.lp-art-body {
-  fill: #f8ecd8;
-  stroke: #2f5b4e;
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-}
-
-.lp-art-side {
-  fill: #d9c3a5;
-  stroke: #2f5b4e;
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-}
-
-.lp-art-soft {
-  fill: #e3d7c0;
-  stroke: #2f5b4e;
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-}
-
-.lp-art-roof {
-  fill: #e87f66;
-  stroke: #2f5b4e;
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-}
-
-.lp-art-roof2 {
-  fill: #f5c84c;
-  stroke: #2f5b4e;
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-}
-
-.lp-art-teal {
-  fill: #45b6a7;
-  stroke: #2f5b4e;
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-}
-
-.lp-art-green {
-  fill: #8bcd79;
-  stroke: #2f5b4e;
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-}
-
-.lp-art-leaf {
-  fill: #5ba75f;
-  stroke: #2f5b4e;
-  stroke-width: 1.6;
-}
-
-.lp-art-glass {
-  fill: #9ddce3;
-  stroke: #2f5b4e;
-  stroke-width: 2.2;
-  stroke-linejoin: round;
-}
-
-.lp-art-window {
-  fill: #ffd166;
-  stroke: #2f5b4e;
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-}
-
-.lp-art-light {
-  fill: #ffd166;
-}
-
-.lp-art-accent {
-  fill: #e87f66;
-}
-
-.lp-art-dark {
-  fill: none;
-  stroke: #2f5b4e;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.lp-art-line {
-  fill: none;
-  stroke: #2f5b4e;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.lp-art-ring {
-  stroke: #2e9e8f;
-  stroke-width: 3.2;
-  stroke-linecap: round;
-}
-
-.lp-art-flower {
-  fill: #f29a84;
-}
-
-.lp-art--locked {
-  filter: none;
-}
-
-/* ---- The preview card ---- */
-
-.lp-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  background: transparent;
-}
-
-.lp-preview {
-  position: fixed;
-  z-index: 61;
-  width: 356px;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 24px);
-  padding: 19px;
-  overflow-y: auto;
-  color: #193f35;
-  border: 2px solid #d8e2cf;
-  border-radius: 20px;
-  background: #fffdf7;
-  box-shadow:
-    0 22px 60px -22px rgb(30 65 43 / 0.5),
-    0 0 0 5px rgb(255 253 247 / 0.5);
-}
-
-.lp-preview-body {
-  display: grid;
-  gap: 8px;
-}
-
-.lp-preview-kicker {
-  margin: 0;
-  color: #a14936;
-  font-size: 10.5px;
-  font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-.lp-preview-title {
+.lp-title {
+  max-width: 16ch;
   margin: 0;
-  padding-right: 24px;
-  color: #173c32;
+  color: var(--text);
   font-family: var(--font-display);
-  font-size: 20px;
-  line-height: 1.22;
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  font-weight: 650;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 
-.lp-preview-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin: 0;
-  color: #507165;
-  font-size: 11.5px;
-  font-weight: 700;
-}
-
-.lp-preview-state[data-state='completed'] {
-  color: #277742;
-}
-.lp-preview-state[data-state='current'] {
-  color: #98650b;
-}
-.lp-preview-state[data-state='available'] {
-  color: #1f7268;
-}
-
-.lp-preview-tier {
-  margin-left: 3px;
-  padding: 1px 6px;
-  border: 1px solid #cad9c5;
-  border-radius: 999px;
-  color: #5a7364;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.lp-preview-icon {
-  width: 13px;
-  height: 13px;
-}
-
-.lp-preview-goal {
-  margin: 2px 0 0;
-  color: #35584c;
-  font-size: 12.5px;
+.lp-sub {
+  max-width: 60ch;
+  margin: 13px 0 0;
+  color: var(--body);
+  font-size: clamp(0.95rem, 1.1vw, 1.04rem);
   line-height: 1.55;
 }
 
-.lp-preview-meta {
-  margin: 0;
-  color: #617b6f;
-  font-size: 11px;
-}
-
-.lp-preview-prereq {
-  margin: 2px 0 0;
-  padding: 8px 10px;
-  border-left: 3px solid #e1a728;
-  border-radius: 0 8px 8px 0;
-  background: #fff5ce;
-  color: #4f4324;
-  font-size: 11.5px;
+.lp-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
   line-height: 1.5;
 }
 
-.lp-preview-actions {
-  margin-top: 6px;
+.lp-facts strong {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-.lp-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 43px;
-  padding: 8px 14px;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  background: #1f5c4c;
-  color: #fffdf7;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-}
+/* ---------- Progress and next lesson ---------- */
 
-.lp-action:hover:not(:disabled) {
-  background: #174b3f;
-}
-
-.lp-action:disabled {
-  border-color: #d7dfcf;
-  background: #eef2e8;
-  color: #6c7b6d;
-  cursor: not-allowed;
-}
-
-.lp-preview-close {
-  position: absolute;
-  top: 9px;
-  right: 9px;
+.lp-next {
   display: grid;
-  place-items: center;
-  width: 29px;
-  height: 29px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: none;
-  color: #587366;
-  font-size: 21px;
-  line-height: 1;
-  cursor: pointer;
+  gap: 10px;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
 }
 
-.lp-preview-close:hover {
-  border-color: #d3dfcc;
-  color: #1d4638;
-}
-
-/* ---- The footer ---- */
-
-.lp-foot {
+.lp-next-top {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 18px;
-  padding: 0 4px;
-  color: #526f63;
-  font-size: 11.5px;
 }
 
-.lp-foot p {
-  max-width: 74ch;
-  margin: 0;
-}
-
-.lp-foot .lp-runner-link {
-  min-height: 36px;
-  padding: 6px 13px;
-  background: #fffdf7;
-  color: #1f5848;
-  box-shadow:
-    0 2px 0 rgb(76 116 82 / 0.16),
-    0 0 0 1px rgb(59 101 73 / 0.16) inset;
-}
-
-.lp-foot .lp-runner-link:hover {
-  background: #fff8dc;
-}
-
-/* ---- Narrow desktops and tablets ---- */
-
-@media (max-width: 1180px) {
-  .lp-header {
-    grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.7fr);
-  }
-
-  .lp-platform {
-    width: 210px;
-    height: 196px;
-  }
-
-  .lp-art {
-    width: 192px;
-    height: 184px;
-  }
-
-  .lp-label {
-    max-width: 258px;
-    font-size: 12.4px;
-  }
-
-  .lp-districts-track {
-    grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
-  }
-}
-
-@media (max-width: 900px) and (min-width: 768px) {
-  .lp-title {
-    font-size: 2.7rem;
-  }
-
-  .lp-header {
-    grid-template-columns: 1fr;
-    align-items: start;
-  }
-
-  .lp-aside {
-    max-width: 460px;
-  }
-
-  .lp-label {
-    max-width: 228px;
-    font-size: 11.8px;
-  }
-
-  .lp-platform {
-    width: 192px;
-    height: 184px;
-  }
-
-  .lp-art {
-    width: 174px;
-    height: 168px;
-  }
-}
-
-/* ---- Phones ---- */
-
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-root {
-    padding: 10px 10px 42px;
-  }
-
-  .lp-header {
-    grid-template-columns: 1fr;
-    gap: 12px;
-    align-items: start;
-    padding: 17px 15px;
-    border-radius: 23px;
-  }
-
-  .lp-kicker {
-    margin-bottom: 7px;
-    font-size: 10px;
-  }
-
-  .lp-title {
-    max-width: 12ch;
-    font-size: clamp(1.9rem, 9.8vw, 2.5rem);
-  }
-
-  .lp-sub {
-    margin-top: 9px;
-    font-size: 12.4px;
-    line-height: 1.45;
-  }
-
-  .lp-header-badges {
-    gap: 5px;
-    margin-top: 10px;
-  }
-
-  .lp-badge {
-    min-height: 26px;
-    padding: 3px 8px;
-    font-size: 10.5px;
-  }
-
-  .lp-badge-muted {
-    display: none;
-  }
-
-  .lp-badge strong {
-    font-size: 11px;
-  }
-
-  .lp-aside {
-    gap: 5px;
-    padding: 12px 13px;
-    border-radius: 16px;
-  }
-
-  .lp-progress {
-    font-size: 19px;
-  }
-
-  .lp-aside-note {
-    display: none;
-  }
-
-  .lp-runner-link {
-    min-height: 40px;
-  }
-
-  .lp-legend {
-    gap: 5px 13px;
-    margin-top: 9px;
-    padding: 7px 2px 8px;
-  }
-
-  .lp-legend-title {
-    display: none;
-  }
-
-  .lp-legend-item {
-    gap: 5px;
-    font-size: 10.5px;
-  }
-
-  .lp-legend-note {
-    display: none;
-  }
-
-  .lp-districts {
-    margin-top: 10px;
-    padding: 11px;
-    border-radius: 19px;
-  }
-
-  .lp-districts-head {
-    display: block;
-    margin-bottom: 6px;
-  }
-
-  .lp-districts-hint {
-    display: none;
-  }
-
-  .lp-districts-title {
-    font-size: 16.5px;
-  }
-
-  .lp-districts-eyebrow {
-    margin-bottom: 0;
-    font-size: 9.5px;
-  }
-
-  .lp-district-jump {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 7px 0 8px;
-    color: #3f6255;
-    font-size: 11.5px;
-    font-weight: 700;
-  }
-
-  .lp-district-jump span {
-    flex: none;
-  }
-
-  .lp-district-jump select {
-    flex: 1;
-    min-width: 0;
-    min-height: 44px;
-    padding: 5px 28px 5px 10px;
-    border: 1px solid #bed2b8;
-    border-radius: 10px;
-    background: #fffdf7;
-    color: #214b3e;
-    font: inherit;
-    font-size: 11.5px;
-    font-weight: 600;
-  }
-
-  .lp-districts-track {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 148px;
-    grid-template-columns: none;
-    gap: 7px;
-    overflow-x: auto;
-    padding: 1px 1px 9px;
-    scroll-padding-inline: 4px;
-    scroll-snap-type: x proximity;
-    scrollbar-color: #b8cdb4 transparent;
-    scrollbar-width: thin;
-  }
-
-  .lp-district-chip {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-      'name count'
-      'full full'
-      'meter meter';
-    gap: 2px 5px;
-    min-height: 70px;
-    padding: 7px 8px 8px;
-    border-radius: 11px;
-    scroll-snap-align: center;
-  }
-
-  .lp-district-name {
-    padding: 2px 4px;
-    font-size: 9.5px;
-  }
-
-  .lp-district-full {
-    font-size: 11px;
-    line-height: 1.2;
-    -webkit-line-clamp: 2;
-  }
-
-  .lp-district-count {
-    font-size: 9px;
-  }
-
-  .lp-district-meter {
-    height: 4px;
-    margin-top: 3px;
-  }
-
-  .lp-world {
-    --lp-row-h: 250px;
-    margin-top: 12px;
-    border-radius: 21px;
-  }
-
-  .lp-sky {
-    height: 240px;
-  }
-
-  .lp-band {
-    border-top-width: 2px;
-  }
-
-  .lp-band-label {
-    top: 7px;
-    left: 8px;
-    gap: 5px;
-    max-width: calc(100% - 16px);
-    padding: 4px 9px 4px 4px;
-    font-size: 10px;
-    letter-spacing: 0.045em;
-  }
-
-  .lp-band-number {
-    width: 20px;
-    height: 20px;
-    font-size: 9px;
-  }
-
-  .lp-band-name {
-    max-width: 42vw;
-  }
-
-  .lp-band-count {
-    font-size: 9px;
-  }
-
-  .lp-district-scenery .lp-tree {
-    transform: scale(0.68);
-  }
-
-  .lp-district-scenery .lp-bg-tower {
-    opacity: 0.24;
-    transform: scale(0.78);
-  }
-
-  .lp-district-scenery .lp-pond {
-    width: 60px;
-    height: 20px;
-    border-width: 3px;
-    opacity: 0.8;
-  }
-
-  .lp-tree-c,
-  .lp-flower-bed-b {
-    display: none;
-  }
-
-  .lp-node {
-    max-width: 74vw;
-    /* The plaque blend lives on the marker itself (set once in the phone block at the end of this
-       sheet), so it never dims the name plates that sit beside it. */
-  }
-
-  .lp-platform {
-    width: 146px;
-    height: 142px;
-    padding-bottom: 5px;
-  }
-
-  .lp-platform::before {
-    right: 5%;
-    bottom: 5px;
-    left: 5%;
-    height: 50%;
-    box-shadow:
-      0 8px 0 #5d9a5f,
-      0 14px 16px -10px rgb(38 81 44 / 0.55);
-  }
-
-  .lp-art {
-    bottom: 8px;
-    width: 136px;
-    height: 130px;
-  }
-
-  .lp-mark {
-    top: 7px;
-    right: 2px;
-    width: 23px;
-    height: 23px;
-    padding: 3px;
-  }
-
-  .lp-spark-a {
-    top: 5px;
-    right: 12px;
-    width: 9px;
-    height: 9px;
-  }
-
-  .lp-spark-b {
-    top: 25px;
-    left: 3px;
-    width: 6px;
-    height: 6px;
-  }
-
-  .lp-spark-c {
-    display: none;
-  }
-
-  .lp-label {
-    max-width: 68vw;
-    padding: 5px 8px 5px 5px;
-    font-size: 11.6px;
-    border-radius: 10px;
-  }
-
-  .lp-number {
-    width: 18px;
-    height: 18px;
-    font-size: 9px;
-  }
-
-  .lp-now {
-    font-size: 8.5px;
-  }
-
-  .lp-preview {
-    width: auto;
-  }
-
-  .lp-foot {
-    font-size: 10.5px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lp-platform,
-  .lp-art,
-  .lp-meter-fill,
-  .lp-district-chip,
-  .lp-runner-link {
-    transition: none;
-  }
-
-  .lp-node:hover .lp-platform,
-  .lp-node:focus-visible .lp-platform,
-  .lp-node:hover .lp-art,
-  .lp-district-chip:hover,
-  .lp-district-chip[data-active='true'] {
-    transform: none;
-  }
-}
-
-/* =================================================================================================
- * Pass 3: the city first
- *
- * The previous pass proved the city direction; this one gives it the screen. The hero is a compact
- * banner, the 21-district map is one collapsible strip, and the world starts roughly 300 px higher
- * on a laptop while the landmarks grow rather than shrink.
- * =============================================================================================== */
-
-.lp-root {
-  padding: 12px clamp(12px, 1.8vw, 28px) 52px;
-}
-
-.lp-header,
-.lp-legend,
-.lp-districts,
-.lp-world,
-.lp-foot {
-  max-width: 1880px;
-}
-
-/* ---- A compact welcome banner ---- */
-
-.lp-header {
-  grid-template-columns: minmax(0, 1fr) minmax(290px, 350px);
-  gap: clamp(16px, 2.2vw, 32px);
-  align-items: center;
-  margin-top: 0;
-  padding: clamp(14px, 1.5vw, 20px) clamp(18px, 2.2vw, 30px);
-  border-radius: 24px;
-}
-
-.lp-header::after {
-  right: -58px;
-  bottom: -86px;
-  opacity: 0.32;
-}
-
-.lp-kicker {
-  margin-bottom: 6px;
-  font-size: 10.5px;
-}
-
-.lp-title {
-  max-width: none;
-  font-size: clamp(1.85rem, 3.15vw, 3rem);
-  line-height: 1.01;
-}
-
-.lp-sub {
-  max-width: 82ch;
-  margin-top: 8px;
-  font-size: clamp(12.5px, 1vw, 14px);
-  line-height: 1.48;
-}
-
-.lp-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 15px;
-  align-items: baseline;
-  margin: 9px 0 0;
-  color: #557468;
-  font-size: 10.7px;
-  font-weight: 600;
-}
-
-.lp-facts span {
-  display: inline-flex;
-  gap: 4px;
-  align-items: baseline;
-}
-
-.lp-facts strong {
-  color: #285b49;
+.lp-next-label {
+  color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 800;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.lp-aside {
-  gap: 5px;
-  padding: 12px 14px;
-  border-radius: 17px;
-}
-
-.lp-aside-top {
-  align-items: center;
-}
-
-.lp-aside-label {
-  font-size: 9.4px;
-}
-
-.lp-progress {
-  margin-top: 1px;
-  font-size: clamp(18px, 1.5vw, 21px);
-  line-height: 1.08;
-}
-
-.lp-aside-percent {
+.lp-next-percent {
+  color: var(--accent);
+  font-family: var(--font-mono);
   font-size: 12px;
-}
-
-.lp-meter {
-  height: 7px;
-}
-
-.lp-aside-foot {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 2px;
-}
-
-.lp-aside-note {
-  margin: 0;
-  font-size: 10.3px;
-  line-height: 1.3;
-}
-
-.lp-aside .lp-runner-link {
-  min-height: 30px;
-  padding: 4px 9px;
-  border-radius: 8px;
-  font-size: 10.5px;
-  white-space: nowrap;
-}
-
-.lp-aside .lp-runner-link svg {
-  width: 13px;
-  height: 13px;
-}
-
-.lp-legend {
-  gap: 5px 18px;
-  margin-top: 7px;
-  padding: 6px 2px 7px;
-}
-
-.lp-legend-title,
-.lp-legend-item {
-  font-size: 10.4px;
-}
-
-/* ---- A map that stays a strip until asked ---- */
-
-.lp-districts {
-  margin-top: 7px;
-  padding: 9px 11px 7px;
-  border-radius: 17px;
-}
-
-.lp-map-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.lp-map-heading {
-  display: flex;
-  flex: 1 1 auto;
-  gap: 11px;
-  align-items: center;
-  min-width: 0;
-}
-
-.lp-map-eyebrow {
-  flex: none;
-  margin: 0;
-  color: #a84533;
-  font-size: 9.2px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.lp-map-current {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  min-width: 0;
-}
-
-.lp-map-index {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 25px;
-  height: 25px;
-  border-radius: 50%;
-  background: #ffd166;
-  color: #4d3a0a;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.lp-map-title {
-  max-width: min(31vw, 360px);
-  overflow: hidden;
-  color: #1b473a;
-  font-size: 12.5px;
-  font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lp-map-count {
-  flex: none;
-  color: #5c796c;
-  font-family: var(--font-mono);
-  font-size: 9.4px;
-  white-space: nowrap;
-}
-
-.lp-map-actions {
-  display: flex;
-  flex: none;
-  gap: 4px;
-  align-items: center;
-}
-
-.lp-map-step {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 31px;
-  height: 31px;
-  padding: 0;
-  border: 1px solid #c9d9c1;
-  border-radius: 8px;
-  background: #fffdf7;
-  color: #2c5a4b;
-  cursor: pointer;
-}
-
-.lp-map-step:hover:not(:disabled) {
-  border-color: #c7a45c;
-  background: #fff9e4;
-}
-
-.lp-map-step:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.lp-map-step svg {
-  width: 15px;
-  height: 15px;
-}
-
-.lp-map-jump {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  min-width: 0;
-}
-
-.lp-map-jump-label {
-  color: #5a776a;
-  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
 }
 
-.lp-map-jump select {
-  width: min(23vw, 260px);
-  min-width: 0;
-  height: 31px;
-  padding: 3px 24px 3px 8px;
-  border: 1px solid #c9d9c1;
-  border-radius: 8px;
-  background: #fffdf7;
-  color: #214b3e;
-  font: inherit;
-  font-size: 10.7px;
-  font-weight: 650;
-}
-
-.lp-map-toggle {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  height: 31px;
-  padding: 0 9px;
-  border: 1px solid #bfd3b7;
-  border-radius: 8px;
-  background: #eef7e7;
-  color: #2b5a49;
-  font: inherit;
-  font-size: 10.2px;
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.lp-map-toggle:hover {
-  background: #e2f1d8;
-}
-
-.lp-map-toggle svg {
-  width: 13px;
-  height: 13px;
-}
-
-.lp-map-step:focus-visible,
-.lp-map-jump select:focus-visible,
-.lp-map-toggle:focus-visible {
-  outline: 2px solid #1f5c4c;
-  outline-offset: 1px;
-}
-
-.lp-districts-track {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 137px;
-  grid-template-columns: none;
-  gap: 5px;
-  margin-top: 7px;
-  padding: 1px 1px 5px;
-  overflow-x: auto;
-  scroll-padding-inline: 3px;
-  scroll-snap-type: x proximity;
-  scrollbar-color: #b8cdb4 transparent;
-  scrollbar-width: thin;
-}
-
-.lp-district-chip {
-  grid-template-areas:
-    'name count'
-    'full full'
-    'meter meter';
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 5px;
-  min-height: 43px;
-  padding: 5px 8px 6px;
-  border-width: 1.5px;
-  border-radius: 9px;
-  box-shadow: none;
-  scroll-snap-align: center;
-}
-
-.lp-district-chip:hover {
-  transform: none;
-}
-
-.lp-district-chip[data-active='true'] {
-  box-shadow: 0 0 0 2px rgb(237 184 54 / 0.18);
-  transform: none;
-}
-
-.lp-district-name {
-  padding: 1px 5px;
-  font-size: 9.2px;
-}
-
-.lp-district-full {
-  display: none;
-}
-
-.lp-district-count {
-  font-size: 9.2px;
-}
-
-.lp-district-meter {
-  height: 3px;
-  margin-top: 1px;
-}
-
-.lp-districts[data-expanded='true'] .lp-districts-track {
-  display: grid;
-  grid-auto-flow: row;
-  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
-  gap: 7px;
-  margin-top: 9px;
-  padding: 1px;
-  overflow: visible;
-}
-
-.lp-districts[data-expanded='true'] .lp-district-chip {
-  min-height: 62px;
-  padding: 7px 9px 8px;
-}
-
-.lp-districts[data-expanded='true'] .lp-district-full {
-  display: -webkit-box;
-  overflow: hidden;
-  color: #35594d;
-  font-size: 11.2px;
+.lp-progress {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
   font-weight: 600;
-  line-height: 1.2;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.lp-districts[data-expanded='true'] .lp-district-meter {
-  height: 4px;
-  margin-top: 3px;
-}
-
-/* ---- The city gets the rest of the page ---- */
-
-.lp-world {
-  --lp-row-h: 392px;
-  margin-top: 9px;
-  border-radius: 27px;
-}
-
-.lp-world::before {
-  background:
-    radial-gradient(58% 17% at 50% 0%, rgb(255 255 255 / 0.5), transparent 82%),
-    linear-gradient(180deg, transparent 0 72%, rgb(39 82 48 / 0.07) 100%);
-}
-
-.lp-sky {
-  height: clamp(300px, 28vw, 430px);
-  opacity: 0.97;
-}
-
-.lp-world-ground {
-  opacity: 0.64;
-}
-
-.lp-band {
-  border-top-width: 2px;
-}
-
-.lp-band-label {
-  top: 9px;
-  left: 13px;
-  gap: 6px;
-  padding: 4px 9px 4px 4px;
-  background: rgb(255 253 247 / 0.93);
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
-}
-
-.lp-band-number {
-  width: 20px;
-  height: 20px;
-  font-size: 8.8px;
-}
-
-.lp-band-count {
-  font-size: 8.8px;
-}
-
-.lp-band[data-theme='python'] {
-  --band: #f6c94c;
-}
-.lp-band[data-theme='math'] {
-  --band: #b7d98c;
-}
-.lp-band[data-theme='circuits'] {
-  --band: #75c9d6;
-}
-.lp-band[data-theme='mechanics'] {
-  --band: #d2b787;
-}
-.lp-band[data-theme='robotics'] {
-  --band: #f2a48c;
-}
-.lp-band[data-theme='embedded'] {
-  --band: #88c9bd;
-}
-.lp-band[data-theme='sensors'] {
-  --band: #a9b8e2;
-}
-.lp-band[data-theme='control'] {
-  --band: #b8b1e0;
-}
-.lp-band[data-theme='systems'] {
-  --band: #9dbcac;
-}
-.lp-band[data-theme='capstone'] {
-  --band: #e5c46d;
-}
-
-/* ---- Water and bridges along the city edge ---- */
-
-.lp-canal {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.lp-canal svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.lp-canal {
-  opacity: 0.72;
-}
-
-.lp-canal-bank {
-  fill: none;
-  stroke: #dbe8bd;
-  stroke-width: 28;
-  opacity: 0.58;
-}
-
-.lp-canal-water {
-  fill: none;
-  stroke: #8ad4df;
-  stroke-width: 17;
-}
-
-.lp-canal-shine {
-  fill: none;
-  stroke: #d5f6f7;
-  stroke-width: 2.5;
-  opacity: 0.42;
-}
-
-.lp-bridge {
-  position: absolute;
-  right: 2px;
-  width: 94px;
-  height: 23px;
-  border-top: 4px solid #ffe9bd;
-  border-radius: 50% 50% 0 0;
-  filter: drop-shadow(0 3px 0 rgb(62 103 73 / 0.24));
-}
-
-.lp-bridge::before,
-.lp-bridge::after {
-  position: absolute;
-  top: 2px;
-  width: 3px;
-  height: 16px;
-  background: #f4dcb1;
-  content: '';
-}
-
-.lp-bridge::before {
-  left: 17px;
-}
-
-.lp-bridge::after {
-  right: 17px;
-}
-
-.lp-bridge-a {
-  top: 13%;
-}
-
-.lp-bridge-b {
-  top: 42%;
-  width: 76px;
-}
-
-.lp-bridge-c {
-  top: 73%;
-  width: 88px;
-}
-
-/* ---- District middle ground ---- */
-
-.lp-district-scenery {
-  z-index: 0;
-}
-
-.lp-scene-haze {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgb(255 255 255 / 0.12), transparent 20% 80%, rgb(255 255 255 / 0.12));
-  opacity: 0.55;
-}
-
-.lp-scene {
-  position: absolute;
-  width: 172px;
-  height: 172px;
-  color: #7aa78c;
-  opacity: 0.2;
-}
-
-.lp-scene svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  fill: currentColor;
-}
-
-.lp-scene-a {
-  top: 8%;
-  left: -28px;
-}
-
-.lp-scene-b {
-  right: 18px;
-  bottom: 7%;
-  width: 148px;
-  height: 148px;
-  opacity: 0.16;
-}
-
-.lp-district-scenery[data-variant='1'] .lp-scene-a {
-  top: 52%;
-}
-
-.lp-district-scenery[data-variant='1'] .lp-scene-b {
-  top: 9%;
-  bottom: auto;
-}
-
-.lp-district-scenery[data-variant='2'] .lp-scene-a {
-  top: 33%;
-}
-
-.lp-district-scenery[data-variant='2'] .lp-scene-b {
-  bottom: 19%;
-}
-
-.lp-district-scenery[data-variant='3'] .lp-scene-a {
-  top: 67%;
-}
-
-.lp-district-scenery[data-variant='3'] .lp-scene-b {
-  top: 27%;
-  bottom: auto;
-}
-
-.lp-scene-cutouts {
-  fill: #fffaf0;
-  opacity: 0.32;
-}
-
-.lp-scene-line {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.7;
-}
-
-.lp-district-scenery[data-theme='python'] .lp-scene {
-  color: #5f9c77;
-}
-.lp-district-scenery[data-theme='math'] .lp-scene {
-  color: #85a56b;
-}
-.lp-district-scenery[data-theme='circuits'] .lp-scene {
-  color: #609e9c;
-}
-.lp-district-scenery[data-theme='mechanics'] .lp-scene {
-  color: #988f70;
-}
-.lp-district-scenery[data-theme='robotics'] .lp-scene {
-  color: #739e7d;
-}
-.lp-district-scenery[data-theme='embedded'] .lp-scene {
-  color: #65999b;
-}
-.lp-district-scenery[data-theme='sensors'] .lp-scene {
-  color: #718da1;
-}
-.lp-district-scenery[data-theme='control'] .lp-scene {
-  color: #7f84ac;
-}
-.lp-district-scenery[data-theme='systems'] .lp-scene {
-  color: #698f87;
-}
-.lp-district-scenery[data-theme='capstone'] .lp-scene {
-  color: #a58c55;
-}
-
-.lp-district-scenery[data-theme='circuits'] .lp-pond,
-.lp-district-scenery[data-theme='sensors'] .lp-pond {
-  background: #72c8d7;
-}
-
-.lp-footbridge {
-  position: absolute;
-  top: calc(45% + 25px);
-  right: calc(8% + 14px);
-  width: 64px;
-  height: 15px;
-  border-top: 3px solid #ffe9bd;
-  border-radius: 50% 50% 0 0;
-  opacity: 0.9;
-}
-
-.lp-footbridge::before,
-.lp-footbridge::after {
-  position: absolute;
-  top: 1px;
-  width: 2px;
-  height: 10px;
-  background: #e9d0a8;
-  content: '';
-}
-
-.lp-footbridge::before {
-  left: 11px;
-}
-
-.lp-footbridge::after {
-  right: 11px;
-}
-
-.lp-district-scenery[data-variant='3'] .lp-footbridge {
-  top: calc(68% + 21px);
-  right: auto;
-  left: calc(7% + 14px);
-}
-
-.lp-bench {
-  position: absolute;
-  right: 6.5%;
-  bottom: 29%;
-  width: 44px;
-  height: 9px;
-  border-radius: 2px;
-  background: #d8ad72;
-  box-shadow:
-    0 4px 0 #9f774c,
-    -4px 7px 0 -1px #6e8f63,
-    40px 7px 0 -1px #6e8f63;
-  opacity: 0.8;
-}
-
-.lp-lamp {
-  position: absolute;
-  bottom: 23%;
-  left: 6.5%;
-  width: 3px;
-  height: 30px;
-  background: #6b8a77;
-  opacity: 0.78;
-}
-
-.lp-lamp::after {
-  position: absolute;
-  top: -5px;
-  left: -4px;
-  width: 11px;
-  height: 8px;
-  border-radius: 50% 50% 3px 3px;
-  background: #ffe19a;
-  box-shadow: 0 0 12px #ffe19a;
-  content: '';
-}
-
-.lp-tree {
-  opacity: 0.9;
-}
-
-.lp-tree-a {
-  left: 1.8%;
-}
-
-.lp-tree-b {
-  right: 2%;
-}
-
-.lp-pond {
-  border-color: #d7e7ba;
-  box-shadow:
-    inset 0 5px 0 rgb(255 255 255 / 0.25),
-    0 4px 0 rgb(63 123 72 / 0.16);
-}
-
-.lp-flower-bed {
-  opacity: 0.72;
-}
-
-/* ---- A destination: larger art, district-shaped ground ---- */
-
-.lp-node {
-  max-width: 320px;
-  scroll-margin-top: calc(var(--header-h, 57px) + 4.4rem);
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.lp-platform {
-  --plinth-a: #bde79f;
-  --plinth-b: #8bcd7f;
-  --plinth-c: #67ac69;
-  --plinth-depth: #5d9a5f;
-  --plinth-accent: #ffd166;
-  width: 264px;
-  height: 240px;
-  padding-bottom: 8px;
-}
-
-.lp-platform::before {
-  right: 5%;
-  bottom: 8px;
-  left: 5%;
-  height: 51%;
-  border-radius: 50%;
-  background: radial-gradient(
-    ellipse at 50% 28%,
-    var(--plinth-a) 0 42%,
-    var(--plinth-b) 43% 68%,
-    var(--plinth-c) 69%
-  );
-  box-shadow: none;
-  filter: drop-shadow(0 9px 0 var(--plinth-depth)) drop-shadow(0 18px 16px rgb(38 81 44 / 0.38));
-}
-
-.lp-platform::after {
-  position: absolute;
-  right: 7%;
-  bottom: 12px;
-  left: 7%;
-  z-index: 1;
-  height: 46%;
-  border-radius: 50%;
-  content: '';
-  opacity: 0.42;
-  pointer-events: none;
-}
-
-.lp-platform-shadow {
-  right: 7%;
-  bottom: 2px;
-  left: 7%;
-  height: 26px;
-  filter: blur(7px);
-}
-
-.lp-plaza {
-  bottom: 30px;
-  height: 25%;
-  opacity: 0.72;
-  /* The reference's stops are dark discs lit at the rim; ours were pale stone coins, which read as
-   * buttons pressed onto the deck rather than as ground the path runs over. The seal and the glyph
-   * carry the light instead, which is also what gives a 44 px neon structure something to sit on. */
-  filter: brightness(0.66) saturate(1.12);
-}
-
-.lp-art {
-  bottom: 0;
-  width: 250px;
-  height: 232px;
-  filter: drop-shadow(0 8px 7px rgb(36 73 43 / 0.2));
-}
-
-.lp-label {
-  max-width: 302px;
-  min-height: 34px;
-  padding: 6px 10px 6px 6px;
-  font-size: 13.2px;
-  line-height: 1.22;
-}
-
-.lp-number {
-  width: 22px;
-  height: 22px;
-  font-size: 10px;
-}
-
-.lp-node:focus-visible .lp-platform::before {
-  box-shadow: none;
-}
-
-.lp-node[data-state='completed'] .lp-platform::before,
-.lp-node[data-state='current'] .lp-platform::before,
-.lp-node[data-state='available'] .lp-platform::before,
-.lp-node[data-state='locked'] .lp-platform::before,
-.lp-node[data-selected='true'] .lp-platform::before {
-  box-shadow: none;
-}
-
-.lp-node[data-state='locked'] .lp-platform {
-  --plinth-a: #c7d7be;
-  --plinth-b: #aabfa6;
-  --plinth-c: #8ba186;
-  --plinth-depth: #7a9274;
-}
-
-.lp-node[data-state='locked'] .lp-platform::before {
-  background: radial-gradient(
-    ellipse at 50% 28%,
-    var(--plinth-a) 0 42%,
-    var(--plinth-b) 43% 68%,
-    var(--plinth-c) 69%
-  );
-}
-
-.lp-state-ring {
-  position: absolute;
-  right: 6%;
-  bottom: 8px;
-  left: 6%;
-  z-index: 4;
-  height: 51%;
-  border: 3px solid transparent;
-  border-radius: 50%;
-  pointer-events: none;
-  transition:
-    border-color 0.16s ease,
-    box-shadow 0.16s ease;
-}
-
-.lp-node[data-state='completed'] .lp-state-ring {
-  border-color: rgb(55 147 87 / 0.78);
-}
-
-.lp-node[data-state='current'] .lp-state-ring {
-  border-color: #f2bd2e;
-  box-shadow:
-    0 0 0 5px rgb(246 201 76 / 0.19),
-    0 0 22px rgb(246 201 76 / 0.3);
-}
-
-.lp-node[data-state='available'] .lp-state-ring {
-  border-color: rgb(45 155 141 / 0.34);
-  border-style: dashed;
-}
-
-.lp-node[data-selected='true'] .lp-state-ring {
-  border-color: #e48160;
-  box-shadow: 0 0 0 5px rgb(228 129 96 / 0.18);
-}
-
-.lp-node:focus-visible .lp-state-ring {
-  outline: 3px solid #174f42;
-  outline-offset: 4px;
-}
-
-.lp-node:focus-visible .lp-label {
-  outline: 3px solid #174f42;
-  outline-offset: 2px;
-}
-
-.lp-node[data-selected='true'] .lp-label {
-  border-color: #d88969;
-}
-
-.lp-mark {
-  top: 11px;
-  right: 2px;
-  width: 28px;
-  height: 28px;
-}
-
-.lp-spark-a {
-  top: 25px;
-  right: 27px;
-}
-
-.lp-spark-b {
-  top: 55px;
-  left: 28px;
-}
-
-.lp-spark-c {
-  top: 80px;
-  right: 17px;
-}
-
-.lp-node:hover .lp-platform,
-.lp-node:focus-visible .lp-platform {
-  transform: translateY(-5px);
-}
-
-.lp-node:hover .lp-art {
-  transform: translateY(-3px) scale(1.012);
-}
-
-/* ---- District identities: a different island, palette and ground pattern ---- */
-
-.lp-platform[data-theme='python'] {
-  --plinth-a: #c4ecaa;
-  --plinth-b: #8fd084;
-  --plinth-c: #67ad69;
-  --plinth-depth: #5a975d;
-  --plinth-accent: #f6c94c;
-  --art-roof: #e98268;
-  --art-teal: #46b7a8;
-  --art-window: #ffe39a;
-  --art-accent: #ef826a;
-  --art-glass: #a6e2e6;
-}
-
-.lp-platform[data-theme='python']::after {
-  background:
-    repeating-linear-gradient(90deg, transparent 0 21px, rgb(47 91 78 / 0.24) 21px 23px),
-    repeating-linear-gradient(0deg, transparent 0 17px, rgb(47 91 78 / 0.18) 17px 18px);
-  opacity: 0.18;
-}
-
-.lp-platform[data-theme='math'] {
-  --plinth-a: #d7ebaf;
-  --plinth-b: #add486;
-  --plinth-c: #84b56c;
-  --plinth-depth: #6c9d5c;
-  --plinth-accent: #e3b64e;
-  --art-roof: #dfad3f;
-  --art-teal: #6fb6a1;
-  --art-window: #ffe39a;
-  --art-accent: #e28d58;
-  --art-glass: #b9e3d1;
-}
-
-.lp-platform[data-theme='math']::before {
-  right: 3%;
-  left: 3%;
-  border-radius: 0;
-  clip-path: polygon(50% 0, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%);
-  background: linear-gradient(145deg, var(--plinth-a), var(--plinth-b) 55%, var(--plinth-c));
-}
-
-.lp-platform[data-theme='math'] .lp-state-ring {
-  right: 3%;
-  left: 3%;
-  border-radius: 0;
-  clip-path: polygon(50% 0, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%);
-}
-
-.lp-platform[data-theme='math']::after {
-  right: 18%;
-  bottom: 32px;
-  left: 18%;
-  height: 31%;
-  border: 2px dashed rgb(255 253 247 / 0.5);
-  border-radius: 0;
-  clip-path: polygon(50% 0, 96% 24%, 96% 76%, 50% 100%, 4% 76%, 4% 24%);
-  opacity: 0.65;
-}
-
-.lp-platform[data-theme='circuits'] {
-  --plinth-a: #b9e7e2;
-  --plinth-b: #83ccc8;
-  --plinth-c: #5aa9a8;
-  --plinth-depth: #458f8d;
-  --plinth-accent: #e0a35b;
-  --art-roof: #d88b58;
-  --art-teal: #40b9be;
-  --art-window: #ffdf9a;
-  --art-accent: #e57e62;
-  --art-glass: #a8edf0;
-}
-
-.lp-platform[data-theme='circuits']::before {
-  right: 3%;
-  left: 3%;
-  bottom: 9px;
-  height: 46%;
-  border: 2px solid rgb(255 250 235 / 0.3);
-  border-radius: 24px;
-  background: linear-gradient(145deg, var(--plinth-a), var(--plinth-b) 58%, var(--plinth-c));
-}
-
-.lp-platform[data-theme='circuits'] .lp-state-ring {
-  right: 3%;
-  left: 3%;
-  bottom: 9px;
-  height: 46%;
-  border-radius: 24px;
-}
-
-.lp-platform[data-theme='circuits']::after {
-  right: 13%;
-  bottom: 26px;
-  left: 13%;
-  height: 27%;
-  border-radius: 14px;
-  background:
-    linear-gradient(90deg, transparent 0 12%, rgb(255 246 218 / 0.58) 12% 14%, transparent 14% 44%, rgb(255 246 218 / 0.58) 44% 46%, transparent 46%),
-    linear-gradient(0deg, transparent 0 42%, rgb(255 246 218 / 0.58) 42% 54%, transparent 54%);
-  opacity: 0.65;
-}
-
-.lp-platform[data-theme='mechanics'] {
-  --plinth-a: #dbe1e4;
-  --plinth-b: #b8c5cb;
-  --plinth-c: #91a4ab;
-  --plinth-depth: #778d94;
-  --plinth-accent: #e9a84a;
-  --art-roof: #d99b45;
-  --art-teal: #5e9b98;
-  --art-window: #ffe19a;
-  --art-accent: #dd7a5d;
-  --art-glass: #b8dfd6;
-}
-
-.lp-platform[data-theme='mechanics']::before {
-  right: 3%;
-  left: 3%;
-  border-radius: 0;
-  clip-path: polygon(7% 0, 93% 0, 100% 20%, 100% 80%, 93% 100%, 7% 100%, 0 80%, 0 20%);
-  background: linear-gradient(145deg, var(--plinth-a), var(--plinth-b) 55%, var(--plinth-c));
-}
-
-.lp-platform[data-theme='mechanics'] .lp-state-ring {
-  right: 3%;
-  left: 3%;
-  border-radius: 0;
-  clip-path: polygon(7% 0, 93% 0, 100% 20%, 100% 80%, 93% 100%, 7% 100%, 0 80%, 0 20%);
-}
-
-.lp-platform[data-theme='mechanics']::after {
-  right: 14%;
-  bottom: 27px;
-  left: 14%;
-  height: 28%;
-  border-radius: 0;
-  background: repeating-linear-gradient(
-    135deg,
-    transparent 0 10px,
-    rgb(255 246 219 / 0.42) 10px 15px
-  );
-  opacity: 0.5;
-}
-
-.lp-platform[data-theme='robotics'] {
-  --plinth-a: #c6ebbc;
-  --plinth-b: #92d19a;
-  --plinth-c: #6eb47f;
-  --plinth-depth: #589c69;
-  --plinth-accent: #ee9a7d;
-  --art-roof: #e9896c;
-  --art-teal: #50b6a0;
-  --art-window: #ffe39b;
-  --art-accent: #e67b63;
-  --art-glass: #aee3d8;
-}
-
-.lp-platform[data-theme='robotics']::before {
-  right: 6%;
-  left: 6%;
-  height: 49%;
-  box-shadow: none;
-}
-
-.lp-platform[data-theme='robotics']::after {
-  right: 18%;
-  bottom: 30px;
-  left: 18%;
-  height: 30%;
-  border: 2px dotted rgb(255 250 235 / 0.58);
-  opacity: 0.7;
-}
-
-.lp-platform[data-theme='embedded'] {
-  --plinth-a: #bde5dd;
-  --plinth-b: #86c8c1;
-  --plinth-c: #5fa6a3;
-  --plinth-depth: #4b8d8b;
-  --plinth-accent: #e9b869;
-  --art-roof: #d6935a;
-  --art-teal: #44b1b1;
-  --art-window: #ffdf9a;
-  --art-accent: #e17d67;
-  --art-glass: #a6e5e4;
-}
-
-.lp-platform[data-theme='embedded']::before {
-  right: 4%;
-  left: 4%;
-  border-radius: 34%;
-  background: linear-gradient(145deg, var(--plinth-a), var(--plinth-b) 58%, var(--plinth-c));
-}
-
-.lp-platform[data-theme='embedded'] .lp-state-ring {
-  right: 4%;
-  left: 4%;
-  border-radius: 34%;
-}
-
-.lp-platform[data-theme='embedded']::after {
-  right: 16%;
-  bottom: 29px;
-  left: 16%;
-  height: 28%;
-  border-radius: 18%;
-  background-image: radial-gradient(circle, rgb(255 250 235 / 0.55) 0 2px, transparent 2.5px);
-  background-size: 13px 13px;
-  opacity: 0.6;
-}
-
-.lp-platform[data-theme='sensors'] {
-  --plinth-a: #cdd9ee;
-  --plinth-b: #a3b9dc;
-  --plinth-c: #7d99c1;
-  --plinth-depth: #6783a8;
-  --plinth-accent: #f0c76a;
-  --art-roof: #de9860;
-  --art-teal: #55b6ba;
-  --art-window: #ffe49f;
-  --art-accent: #e67d65;
-  --art-glass: #b4e8ea;
-}
-
-.lp-platform[data-theme='sensors']::before {
-  right: 7%;
-  left: 7%;
-  height: 48%;
-}
-
-.lp-platform[data-theme='sensors']::after {
-  right: 18%;
-  bottom: 31px;
-  left: 18%;
-  height: 29%;
-  background:
-    repeating-radial-gradient(circle at 50% 50%, transparent 0 13px, rgb(255 250 235 / 0.4) 13px 15px);
-  opacity: 0.65;
-}
-
-.lp-platform[data-theme='control'] {
-  --plinth-a: #d4d2eb;
-  --plinth-b: #b0b1da;
-  --plinth-c: #8b90bd;
-  --plinth-depth: #747aa6;
-  --plinth-accent: #edc35f;
-  --art-roof: #dca45a;
-  --art-teal: #5fb4b0;
-  --art-window: #ffe39a;
-  --art-accent: #df7e64;
-  --art-glass: #b7e1e4;
-}
-
-.lp-platform[data-theme='control']::before {
-  right: 4%;
-  left: 4%;
-  border-radius: 0;
-  clip-path: polygon(22% 0, 78% 0, 100% 22%, 100% 78%, 78% 100%, 22% 100%, 0 78%, 0 22%);
-  background: linear-gradient(145deg, var(--plinth-a), var(--plinth-b) 55%, var(--plinth-c));
-}
-
-.lp-platform[data-theme='control'] .lp-state-ring {
-  right: 4%;
-  left: 4%;
-  border-radius: 0;
-  clip-path: polygon(22% 0, 78% 0, 100% 22%, 100% 78%, 78% 100%, 22% 100%, 0 78%, 0 22%);
-}
-
-.lp-platform[data-theme='control']::after {
-  right: 16%;
-  bottom: 29px;
-  left: 16%;
-  height: 28%;
-  border-radius: 0;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 17px, rgb(255 250 235 / 0.4) 17px 18px),
-    repeating-linear-gradient(0deg, transparent 0 13px, rgb(255 250 235 / 0.4) 13px 14px);
-  opacity: 0.55;
-}
-
-.lp-platform[data-theme='systems'] {
-  --plinth-a: #c4ddd0;
-  --plinth-b: #97c1b2;
-  --plinth-c: #71a394;
-  --plinth-depth: #5b8a7c;
-  --plinth-accent: #e8b967;
-  --art-roof: #d49a5a;
-  --art-teal: #4da9a3;
-  --art-window: #ffe09a;
-  --art-accent: #dc7c66;
-  --art-glass: #b0dfda;
-}
-
-.lp-platform[data-theme='systems']::before {
-  right: 4%;
-  left: 4%;
-  border: 2px solid rgb(255 250 235 / 0.28);
-  border-radius: 19px;
-  background: linear-gradient(145deg, var(--plinth-a), var(--plinth-b) 58%, var(--plinth-c));
-}
-
-.lp-platform[data-theme='systems'] .lp-state-ring {
-  right: 4%;
-  left: 4%;
-  border-radius: 19px;
-}
-
-.lp-platform[data-theme='systems']::after {
-  right: 13%;
-  bottom: 28px;
-  left: 13%;
-  height: 28%;
-  border-top: 3px solid rgb(255 250 235 / 0.5);
-  border-bottom: 3px solid rgb(255 250 235 / 0.4);
-  border-radius: 8px;
-  opacity: 0.6;
-}
-
-.lp-platform[data-theme='capstone'] {
-  --plinth-a: #f2e2b4;
-  --plinth-b: #e2c37c;
-  --plinth-c: #c4a556;
-  --plinth-depth: #aa8c45;
-  --plinth-accent: #e6825f;
-  --art-roof: #e2b443;
-  --art-teal: #3fb3a5;
-  --art-window: #ffe6a1;
-  --art-accent: #e77d62;
-  --art-glass: #a7e4e1;
-}
-
-.lp-platform[data-theme='capstone']::before {
-  right: 2%;
-  left: 2%;
-  height: 53%;
-}
-
-.lp-platform[data-theme='capstone'] .lp-state-ring {
-  right: 4%;
-  left: 4%;
-  height: 53%;
-}
-
-.lp-platform[data-theme='capstone']::after {
-  right: 15%;
-  bottom: 31px;
-  left: 15%;
-  height: 32%;
-  border: 2px solid rgb(246 201 76 / 0.62);
-  box-shadow: 0 0 0 6px rgb(246 201 76 / 0.12);
-  opacity: 0.8;
-}
-
-/* ---- The isometric landmark kit ---- */
-
-.lp-iso-left,
-.lp-iso-right,
-.lp-iso-top,
-.lp-iso-dome,
-.lp-iso-dome-base {
-  stroke: #2f5b4e;
-  stroke-width: 1.9;
-  stroke-linejoin: round;
-}
-
-.lp-iso-left {
-  fill: var(--tone, #f6e7d0);
-  filter: brightness(0.84) saturate(1.06);
-}
-
-.lp-iso-right {
-  fill: var(--tone, #f6e7d0);
-  filter: brightness(0.64) saturate(1.02);
-}
-
-.lp-iso-top {
-  fill: var(--tone, #f6e7d0);
-  filter: brightness(1.05) saturate(1.02);
-}
-
-.lp-iso-highlight {
-  fill: none;
-  stroke: rgb(255 253 246 / 0.5);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-.lp-iso-line {
-  fill: none;
-  stroke: rgb(47 91 78 / 0.55);
-  stroke-width: 1.3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.lp-iso-bottom {
-  fill: var(--tone, #f6e7d0);
-  stroke: #2f5b4e;
-  stroke-width: 1.7;
-  filter: brightness(0.55) saturate(0.92);
-}
-
-.lp-iso-dome {
-  fill: var(--tone, #f6e7d0);
-  filter: brightness(1.03);
-}
-
-.lp-iso-dome-base {
-  fill: rgb(69 99 79 / 0.22);
-  stroke: none;
-}
-
-.lp-iso-dome-cap {
-  fill: rgb(255 253 246 / 0.6);
-}
-
-.lp-iso-window {
-  fill: var(--art-window, #ffe39a);
-  stroke: #2f5b4e;
-  stroke-width: 0.8;
-}
-
-.lp-iso-window-teal {
-  fill: var(--art-glass, #a6e2e6);
-  stroke: #2f5b4e;
-  stroke-width: 0.8;
-}
-
-.lp-iso-door {
-  fill: var(--tone, #2e857c);
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-awning {
-  fill: var(--art-roof, #e8876d);
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-glass {
-  fill: var(--art-glass, #a6e2e6);
-  fill-opacity: 0.82;
-  stroke: #2f5b4e;
-  stroke-width: 1.5;
-}
-
-.lp-iso-arch {
-  fill: var(--art-body, #f3e5cf);
-  stroke: #2f5b4e;
-  stroke-width: 1.6;
-}
-
-.lp-iso-arch-inner {
-  fill: #2e6f65;
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-signal circle {
-  fill: var(--art-accent, #e8876d);
-  stroke: #2f5b4e;
-  stroke-width: 1;
-}
-
-.lp-iso-pipe {
-  fill: none;
-  stroke: #8c6b4e;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.lp-iso-mast {
-  fill: none;
-  stroke: #2f5b4e;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-}
-
-.lp-iso-mast-thin {
-  fill: none;
-  stroke: #2f5b4e;
-  stroke-width: 1.3;
-  stroke-linecap: round;
-  opacity: 0.65;
-}
-
-.lp-iso-beacon {
-  fill: #ffd166;
-  stroke: #2f5b4e;
-  stroke-width: 1;
-}
-
-.lp-iso-beacon-halo {
-  fill: rgb(255 209 102 / 0.2);
-}
-
-.lp-iso-orbit {
-  fill: none;
-  stroke: var(--plinth-accent, #e0b04e);
-  stroke-width: 2.2;
-}
-
-.lp-iso-shelf {
-  fill: none;
-  stroke: rgb(47 91 78 / 0.4);
-  stroke-width: 1.6;
-}
-
-.lp-iso-shelves path {
-  stroke: rgb(47 91 78 / 0.35);
-  stroke-width: 1.4;
-}
-
-.lp-iso-ramp {
-  fill: none;
-  stroke: #d2b07c;
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-.lp-iso-steam circle {
-  fill: #ffffff;
-  opacity: 0.55;
-}
-
-.lp-iso-crane rect,
-.lp-iso-crane path {
-  fill: #c5a371;
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-crane path {
-  fill: none;
-  stroke: #2f5b4e;
-  stroke-width: 1.4;
-}
-
-.lp-iso-crane polygon {
-  fill: var(--art-accent, #e8876d);
-  stroke: #2f5b4e;
-  stroke-width: 1.1;
-}
-
-.lp-iso-conveyor rect {
-  fill: #d8b37c;
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-conveyor circle {
-  fill: #6b8d79;
-  stroke: #2f5b4e;
-  stroke-width: 1;
-}
-
-.lp-iso-vault-door {
-  fill: #71c9c2;
-  stroke: #2f5b4e;
-  stroke-width: 2;
-}
-
-.lp-iso-vault-ring {
-  fill: none;
-  stroke: #2f5b4e;
-  stroke-width: 1.8;
-}
-
-.lp-iso-vault-spoke {
-  stroke: #2f5b4e;
-  stroke-width: 1.5;
-}
-
-.lp-iso-camera rect {
-  fill: #6f8b7c;
-  stroke: #2f5b4e;
-  stroke-width: 1;
-}
-
-.lp-iso-camera path {
-  fill: #a7c4b5;
-  stroke: #2f5b4e;
-  stroke-width: 1;
-}
-
-.lp-iso-camera circle {
-  fill: #ffd166;
-}
-
-.lp-iso-traces path {
-  fill: none;
-  stroke: #d69a52;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-}
-
-.lp-iso-traces circle {
-  fill: var(--art-accent, #e8876d);
-  stroke: #2f5b4e;
-  stroke-width: 0.8;
-}
-
-.lp-iso-pylon path {
-  fill: none;
-  stroke: #6b8979;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.lp-iso-wire {
-  fill: none;
-  stroke: #6b8979;
-  stroke-width: 1.4;
-  opacity: 0.55;
-}
-
-.lp-iso-cooling {
-  fill: #dfd5c1;
-  stroke: #2f5b4e;
-  stroke-width: 1.8;
-  stroke-linejoin: round;
-}
-
-.lp-iso-cooling-top {
-  fill: #b9c9ba;
-  stroke: #2f5b4e;
-  stroke-width: 1.4;
-}
-
-.lp-iso-cooling-band {
-  fill: none;
-  stroke: rgb(47 91 78 / 0.35);
-  stroke-width: 2;
-}
-
-.lp-iso-coils {
-  opacity: 0.9;
-}
-
-.lp-iso-bolt {
-  fill: var(--art-window, #ffd166);
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-lattice path {
-  fill: none;
-  stroke: #637f71;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-}
-
-.lp-iso-lattice rect {
-  fill: #dfcfb2;
-  stroke: #2f5b4e;
-  stroke-width: 1.3;
-}
-
-.lp-iso-dish ellipse {
-  fill: #e9d6b8;
-  stroke: #2f5b4e;
-  stroke-width: 1.5;
-}
-
-.lp-iso-dish ellipse + ellipse {
-  fill: #9ddce3;
-}
-
-.lp-iso-dish path {
-  fill: none;
-  stroke: #2f5b4e;
-  stroke-width: 1.4;
-}
-
-.lp-iso-wave {
-  fill: none;
-  stroke: #5b9a91;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  opacity: 0.65;
-}
-
-.lp-iso-pods circle {
-  fill: #ffd166;
-  stroke: #2f5b4e;
-  stroke-width: 1;
-}
-
-.lp-iso-solar polygon {
-  fill: #8fd2d4;
-  stroke: #2f5b4e;
-  stroke-width: 1.3;
-}
-
-.lp-iso-solar path {
-  fill: none;
-  stroke: rgb(47 91 78 / 0.45);
-  stroke-width: 0.9;
-}
-
-.lp-iso-steel path,
-.lp-iso-hazard path {
-  fill: none;
-  stroke: #7a8f7d;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.lp-iso-hazard path {
-  stroke: #d7a047;
-  stroke-width: 3;
-  opacity: 0.7;
-}
-
-.lp-iso-hoist {
-  stroke: #2f5b4e;
-  stroke-width: 1.5;
-}
-
-.lp-iso-hook path {
-  fill: none;
-  stroke: #2f5b4e;
-  stroke-width: 2;
-}
-
-.lp-iso-console rect {
-  fill: #d8b57d;
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-console path {
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-bay {
-  fill: #1f665e;
-  stroke: #2f5b4e;
-  stroke-width: 1.4;
-  opacity: 0.82;
-}
-
-.lp-iso-rover rect,
-.lp-iso-rover circle {
-  fill: #e8d6b6;
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-rover circle {
-  fill: #5e8170;
-}
-
-.lp-iso-rover path {
-  stroke: #2f5b4e;
-  stroke-width: 1.3;
-}
-
-.lp-iso-drone path {
-  fill: none;
-  stroke: #2f5b4e;
-  stroke-width: 1.5;
-}
-
-.lp-iso-drone ellipse {
-  fill: #8fd2d4;
-  stroke: #2f5b4e;
-  stroke-width: 1;
-}
-
-.lp-iso-drone circle {
-  fill: #f0c65c;
-  stroke: #2f5b4e;
-  stroke-width: 1;
-}
-
-.lp-iso-path {
-  fill: none;
-  stroke: #fff3ce;
-  stroke-width: 5;
-  stroke-linecap: round;
-  opacity: 0.75;
-}
-
-
-.lp-iso-flags path {
-  stroke: #2f5b4e;
-  stroke-width: 1.4;
-}
-
-.lp-iso-flags polygon {
-  fill: var(--art-accent, #e8876d);
-  stroke: #2f5b4e;
-  stroke-width: 1;
-}
-
-.lp-iso-arch-frame path {
-  fill: none;
-  stroke: #e9d8bc;
-  stroke-width: 8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.lp-iso-arch-frame path + path {
-  stroke: #8fd3d2;
-  stroke-width: 3;
-}
-
-.lp-iso-axis path {
-  fill: none;
-  stroke: #6b8b7b;
-  stroke-width: 1.4;
-}
-
-.lp-iso-axis polygon {
-  fill: #6b8b7b;
-}
-
-.lp-iso-model rect {
-  fill: #d8b581;
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-model polygon {
-  fill: #e9dbc6;
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-model path {
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-blueprint polygon {
-  fill: #a5dfe5;
-  stroke: #2f5b4e;
-  stroke-width: 1.4;
-}
-
-.lp-iso-blueprint path {
-  fill: none;
-  stroke: #4b817f;
-  stroke-width: 1.1;
-  opacity: 0.7;
-}
-
-.lp-iso-blueprint circle {
-  fill: none;
-  stroke: #4b817f;
-  stroke-width: 1.2;
-}
-
-.lp-iso-pencil rect {
-  fill: #f0c65c;
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-pencil polygon {
-  fill: #e88b6d;
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-clock circle {
-  fill: #fff8e8;
-  stroke: #2f5b4e;
-  stroke-width: 1.6;
-}
-
-.lp-iso-clock path {
-  fill: none;
-  stroke: #2f5b4e;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-
-.lp-iso-roof-garden path {
-  fill: none;
-  stroke: #d8b783;
-  stroke-width: 2;
-}
-
-.lp-iso-roof-garden circle {
-  fill: #6cb267;
-  stroke: #2f5b4e;
-  stroke-width: 0.8;
-}
-
-.lp-iso-canopy rect {
-  fill: #e6c98f;
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-canopy path {
-  fill: none;
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-planet {
-  fill: #f0c65c;
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-iso-planet-ring {
-  fill: none;
-  stroke: #2f5b4e;
-  stroke-width: 1.2;
-}
-
-.lp-art-ground-shadow {
-  fill: rgb(46 82 51 / 0.16);
-}
-
-.lp-art-roof {
-  fill: var(--art-roof, #e87f66);
-}
-
-.lp-art-teal {
-  fill: var(--art-teal, #45b6a7);
-}
-
-.lp-art-window {
-  fill: var(--art-window, #ffd166);
-}
-
-.lp-art-accent {
-  fill: var(--art-accent, #e87f66);
-}
-
-.lp-art-glass {
-  fill: var(--art-glass, #9ddce3);
-}
-
-.lp-art-body {
-  fill: #f7ead6;
-}
-
-.lp-art-side {
-  fill: #dcc3a3;
-}
-
-.lp-art-soft {
-  fill: #e9dcc6;
-}
-
-.lp-art-line,
-.lp-art-dark {
-  stroke: #2f5b4e;
-}
-
-.lp-platform::before {
-  box-shadow:
-    inset 0 2px 0 rgb(255 253 246 / 0.24),
-    inset 0 -4px 0 rgb(47 91 78 / 0.08);
-}
-
-@media (hover: none) {
-  .lp-node:hover .lp-platform,
-  .lp-node:hover .lp-art {
-    transform: none;
-  }
-}
-
-/* ---- Narrow desktops ---- */
-
-@media (max-width: 1180px) {
-  .lp-header {
-    grid-template-columns: minmax(0, 1fr) minmax(270px, 320px);
-  }
-
-  .lp-title {
-    font-size: clamp(1.8rem, 3.4vw, 2.65rem);
-  }
-
-  .lp-map-title {
-    max-width: 22vw;
-  }
-
-  .lp-map-jump select {
-    width: min(21vw, 220px);
-  }
-
-  .lp-platform {
-    width: 238px;
-    height: 216px;
-  }
-
-  .lp-art {
-    width: 226px;
-    height: 210px;
-  }
-
-  .lp-label {
-    max-width: 278px;
-    font-size: 12.6px;
-  }
-
-  .lp-scene {
-    width: 148px;
-    height: 148px;
-  }
-}
-
-@media (max-width: 900px) and (min-width: 768px) {
-  .lp-header {
-    grid-template-columns: 1fr;
-    gap: 10px;
-    align-items: stretch;
-  }
-
-  .lp-aside {
-    max-width: 520px;
-  }
-
-  .lp-title {
-    font-size: 2.45rem;
-  }
-
-  .lp-map-jump-label {
-    display: none;
-  }
-
-  .lp-map-title {
-    max-width: 36vw;
-  }
-
-  .lp-map-actions {
-    flex: 1 1 100%;
-    justify-content: flex-end;
-  }
-
-  .lp-map-jump select {
-    width: min(42vw, 300px);
-  }
-
-  .lp-platform {
-    width: 218px;
-    height: 198px;
-  }
-
-  .lp-art {
-    width: 208px;
-    height: 193px;
-  }
-
-  .lp-label {
-    max-width: 246px;
-    font-size: 11.9px;
-  }
-
-  .lp-world {
-    --lp-row-h: 374px;
-  }
-
-  .lp-scene {
-    width: 126px;
-    height: 126px;
-    opacity: 0.1;
-  }
-}
-
-/* ---- Phones: the city is still the page ---- */
-
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-root {
-    padding: 8px 8px 36px;
-  }
-
-  .lp-header {
-    grid-template-columns: 1fr;
-    gap: 8px;
-    align-items: start;
-    padding: 13px 13px 11px;
-    border-radius: 20px;
-  }
-
-  .lp-kicker {
-    margin-bottom: 4px;
-    font-size: 9.5px;
-  }
-
-  .lp-title {
-    max-width: 13ch;
-    font-size: clamp(1.85rem, 9.6vw, 2.35rem);
-    line-height: 0.99;
-  }
-
-  .lp-sub {
-    display: -webkit-box;
-    margin-top: 6px;
-    overflow: hidden;
-    font-size: 12.1px;
-    line-height: 1.4;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-  }
-
-  .lp-facts {
-    gap: 2px 11px;
-    margin-top: 7px;
-    font-size: 9.8px;
-  }
-
-  .lp-facts strong {
-    font-size: 10.4px;
-  }
-
-  .lp-facts span:last-child {
-    display: none;
-  }
-
-  .lp-aside {
-    gap: 4px;
-    padding: 9px 11px;
-    border-radius: 14px;
-  }
-
-  .lp-aside-label {
-    font-size: 8.7px;
-  }
-
-  .lp-progress {
-    font-size: 17px;
-  }
-
-  .lp-aside-percent {
-    font-size: 11px;
-  }
-
-  .lp-meter {
-    height: 6px;
-  }
-
-  .lp-aside-foot {
-    margin-top: 1px;
-  }
-
-  .lp-aside-note {
-    display: none;
-  }
-
-  .lp-aside .lp-runner-link {
-    min-height: 28px;
-    padding: 3px 8px;
-    font-size: 9.8px;
-  }
-
-  .lp-legend {
-    gap: 3px 10px;
-    margin-top: 4px;
-    padding: 4px 1px 5px;
-  }
-
-  .lp-legend-item {
-    gap: 4px;
-    font-size: 9.6px;
-  }
-
-  .lp-legend-dot {
-    width: 8px;
-    height: 8px;
-    border-width: 1.5px;
-  }
-
-  .lp-districts {
-    margin-top: 5px;
-    padding: 8px 8px 6px;
-    border-radius: 14px;
-  }
-
-  .lp-map-bar {
-    display: flex;
-    gap: 6px;
-  }
-
-  .lp-map-heading {
-    flex: 1 1 100%;
-    gap: 8px;
-  }
-
-  .lp-map-eyebrow {
-    font-size: 8.5px;
-  }
-
-  .lp-map-index {
-    width: 23px;
-    height: 23px;
-    font-size: 9px;
-  }
-
-  .lp-map-title {
-    max-width: 51vw;
-    font-size: 11.8px;
-  }
-
-  .lp-map-count {
-    font-size: 8.8px;
-  }
-
-  .lp-map-actions {
-    display: grid;
-    grid-template-columns: 38px minmax(0, 1fr) 38px auto;
-    flex: 1 1 100%;
-    gap: 4px;
-    width: 100%;
-  }
-
-  .lp-map-step {
-    width: 38px;
-    height: 38px;
-    border-radius: 9px;
-  }
-
-  .lp-map-jump {
-    min-width: 0;
-  }
-
-  .lp-map-jump-label {
-    display: none;
-  }
-
-  .lp-map-jump select {
-    width: 100%;
-    max-width: none;
-    height: 38px;
-    padding-right: 20px;
-    font-size: 10.4px;
-  }
-
-  .lp-map-toggle {
-    height: 38px;
-    padding: 0 8px;
-    font-size: 9.4px;
-  }
-
-  .lp-map-toggle svg {
-    width: 12px;
-    height: 12px;
-  }
-
-  .lp-districts-track {
-    grid-auto-columns: 124px;
-    gap: 4px;
-    margin-top: 6px;
-    padding: 1px 1px 4px;
-  }
-
-  .lp-district-chip {
-    min-height: 41px;
-    padding: 5px 7px 6px;
-  }
-
-  .lp-district-name {
-    font-size: 8.9px;
-  }
-
-  .lp-district-count {
-    font-size: 8.8px;
-  }
-
-  .lp-districts[data-expanded='true'] .lp-districts-track {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 5px;
-  }
-
-  .lp-districts[data-expanded='true'] .lp-district-chip {
-    min-height: 58px;
-    padding: 6px 7px 7px;
-  }
-
-  .lp-districts[data-expanded='true'] .lp-district-full {
-    font-size: 10.6px;
-  }
-
-  .lp-world {
-    --lp-row-h: 274px;
-    /* The world is built as wide as the screen (screen / 0.325), which is wider than the 1880 px
-       desktop cap on a large phone in landscape: without this the map is clamped to a 611 px
-       slice of the frame. Portrait never reaches the cap, so this is a no-op there. */
-    max-width: none;
-    margin-top: 7px;
-    border-radius: 20px;
-  }
-
-  .lp-sky {
-    height: 225px;
-  }
-
-  .lp-canal {
-    display: none;
-  }
-
-  .lp-band-label {
-    top: 6px;
-    left: 7px;
-    gap: 4px;
-    padding: 3px 7px 3px 3px;
-    font-size: 9px;
-  }
-
-  .lp-band-number {
-    width: 18px;
-    height: 18px;
-    font-size: 8.2px;
-  }
-
-  .lp-band-count {
-    font-size: 8.2px;
-  }
-
-  .lp-band-name {
-    max-width: 39vw;
-  }
-
-  .lp-scene {
-    width: 118px;
-    height: 118px;
-    opacity: 0.14;
-  }
-
-  .lp-scene-a {
-    left: -24px;
-  }
-
-  .lp-scene-b {
-    display: none;
-  }
-
-  .lp-district-scenery .lp-tree {
-    transform: scale(0.62);
-  }
-
-  .lp-district-scenery .lp-pond {
-    width: 58px;
-    height: 19px;
-    border-width: 3px;
-  }
-
-  .lp-footbridge {
-    width: 52px;
-    height: 12px;
-  }
-
-  .lp-bench,
-  .lp-lamp {
-    display: none;
-  }
-
-  .lp-node {
-    max-width: 74vw;
-    /* The plaque blend lives on the marker itself (set once in the phone block at the end of this
-       sheet), so it never dims the name plates that sit beside it. */
-  }
-
-  .lp-platform {
-    width: 162px;
-    height: 152px;
-    padding-bottom: 4px;
-  }
-
-  .lp-platform::before {
-    right: 4%;
-    bottom: 4px;
-    left: 4%;
-    height: 51%;
-    filter: drop-shadow(0 6px 0 var(--plinth-depth)) drop-shadow(0 12px 10px rgb(38 81 44 / 0.32));
-  }
-
-  .lp-platform::after {
-    right: 6%;
-    bottom: 7px;
-    left: 6%;
-    height: 46%;
-  }
-
-  .lp-platform-shadow {
-    bottom: 0;
-    height: 18px;
-    filter: blur(5px);
-  }
-
-  .lp-plaza {
-    bottom: 18px;
-  }
-
-  .lp-art {
-    bottom: 0;
-    width: 154px;
-    height: 143px;
-  }
-
-  .lp-state-ring {
-    right: 5%;
-    bottom: 4px;
-    left: 5%;
-    height: 51%;
-    border-width: 2.5px;
-  }
-
-  .lp-mark {
-    top: 5px;
-    right: 0;
-    width: 22px;
-    height: 22px;
-    padding: 2.5px;
-  }
-
-  .lp-spark-a {
-    top: 4px;
-    right: 10px;
-    width: 9px;
-    height: 9px;
-  }
-
-  .lp-spark-b {
-    top: 23px;
-    left: 1px;
-    width: 6px;
-    height: 6px;
-  }
-
-  .lp-spark-c {
-    display: none;
-  }
-
-  .lp-label {
-    max-width: 68vw;
-    min-height: 31px;
-    padding: 5px 8px 5px 5px;
-    border-radius: 9px;
-    font-size: 11.5px;
-    line-height: 1.22;
-  }
-
-  .lp-number {
-    width: 18px;
-    height: 18px;
-    font-size: 8.8px;
-  }
-
-  .lp-now {
-    font-size: 8.2px;
-  }
-
-  .lp-preview {
-    width: auto;
-  }
-
-  .lp-foot {
-    margin-top: 10px;
-    font-size: 10px;
-  }
-}
-
-@media (max-width: 380px) {
-  .lp-map-toggle {
-    padding: 0 6px;
-    font-size: 8.8px;
-  }
-
-  .lp-map-jump select {
-    font-size: 9.9px;
-  }
-
-  .lp-platform {
-    width: 154px;
-    height: 146px;
-  }
-
-  .lp-art {
-    width: 146px;
-    height: 136px;
-  }
-
-  .lp-label {
-    max-width: 70vw;
-    font-size: 11.1px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lp-state-ring,
-  .lp-platform::before,
-  .lp-platform::after,
-  .lp-art {
-    transition: none;
-  }
-
-  .lp-node:hover .lp-platform,
-  .lp-node:focus-visible .lp-platform,
-  .lp-node:hover .lp-art {
-    transform: none;
-  }
-}
-
-/* ============================================================================
- * The night grade
- *
- * Everything above this line dresses a daylight city: cream road, green fields, paper labels. This
- * is the same city after dark, and it is a pass rather than a rewrite — one palette block, then the
- * surfaces whose colours were hard-coded, in the order they stack. Nothing here changes geometry,
- * a test id, an aria-label or a single node: the curriculum still draws the same buttons in the same
- * places, and every landmark is still the same inline SVG.
- *
- * Three things do the work:
- *
- * - **The plates.** `PathBackdrop` paints a skyline, a campus and a cloud sea behind the world. The
- *   page pins them to the viewport (`--lp-pin`) and drifts them by progress (`--lp-progress`), so the
- *   road travels over a city that stays put. They are the only raster on the page.
- * - **The decks.** A district band used to be a full-width stripe of colour; it is now an island
- *   shelf with a neon rim, which is what the chain layout is shaped for.
- * - **The light.** The road, the platform rims and the labels emit instead of reflecting: a cyan
- *   core, a violet halo, and gold kept for the one platform that is current.
- *
- * The day sheet still owns the light/dark of the shell; this page is a destination with its own
- * weather, the way the Home landing is.
- * ========================================================================= */
-
-.lp-root {
-  --lp-ink: #e8f1ff;
-  --lp-ink-2: #c3d5ee;
-  --lp-muted: #8fa6c8;
-  --lp-cream: #101733;
-  --lp-paper: #0b1026;
-  --lp-sky: #0a0e20;
-  --lp-grass: #16203c;
-  --lp-grass-deep: #0d1428;
-  --lp-road: #2b3757;
-  --lp-road-edge: #131a2e;
-  --lp-teal: #5ee7ff;
-  --lp-teal-deep: #2b8fa8;
-  --lp-coral: #ff7a9c;
-  --lp-gold: #ffd166;
-  --lp-leaf: #3d7f6a;
-  color: var(--lp-ink);
-  background:
-    radial-gradient(70% 40% at 50% 0%, rgb(120 60 200 / 0.32), transparent 72%),
-    radial-gradient(46% 26% at 86% 6%, rgb(255 92 200 / 0.16), transparent 70%),
-    linear-gradient(180deg, #070a18 0%, #0a0e20 44%, #05070f 100%);
-}
-
-/* ---- The painted city behind the road ---- */
-
-.lp-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.lp-plate {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100vh;
-  background-repeat: no-repeat;
-  background-position: center center;
-  background-size: cover;
-  transform-origin: center center;
-  transform: translate3d(0, calc(var(--lp-pin, 0px) + var(--lp-progress, 0) * -1.5%), 0)
-    scale(1.14);
-  will-change: transform;
-}
-
-.lp-plate-mid {
-  transform: translate3d(0, calc(var(--lp-pin, 0px) + var(--lp-progress, 0) * -3.5%), 0)
-    scale(1.14);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0 20%, #000 52%);
-  mask-image: linear-gradient(180deg, transparent 0 20%, #000 52%);
-}
-
-.lp-plate-near {
-  transform: translate3d(0, calc(var(--lp-pin, 0px) + var(--lp-progress, 0) * -6%), 0)
-    scale(1.14);
-  opacity: 0.9;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0 54%, #000 90%);
-  mask-image: linear-gradient(180deg, transparent 0 54%, #000 90%);
-}
-
-.lp-backdrop-glow {
-  position: absolute;
-  top: -8%;
-  left: 50%;
-  width: min(1200px, 130%);
-  height: 62vh;
-  background:
-    radial-gradient(closest-side, rgb(94 231 255 / 0.22), transparent 74%),
-    radial-gradient(closest-side at 68% 42%, rgb(255 92 200 / 0.18), transparent 72%);
-  mix-blend-mode: screen;
-  opacity: 0.5;
-  transform: translate3d(-50%, calc(var(--lp-pin, 0px) * 1), 0);
-  will-change: transform;
-}
-
-.lp-backdrop-stars {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100vh;
-  background-image:
-    radial-gradient(1.6px 1.6px at 12% 18%, rgb(255 255 255 / 0.9), transparent 60%),
-    radial-gradient(1.4px 1.4px at 28% 8%, rgb(190 230 255 / 0.8), transparent 60%),
-    radial-gradient(1.8px 1.8px at 46% 22%, rgb(255 255 255 / 0.7), transparent 60%),
-    radial-gradient(1.3px 1.3px at 63% 12%, rgb(255 214 255 / 0.75), transparent 60%),
-    radial-gradient(1.5px 1.5px at 78% 26%, rgb(255 255 255 / 0.65), transparent 60%),
-    radial-gradient(1.2px 1.2px at 89% 9%, rgb(190 230 255 / 0.7), transparent 60%),
-    radial-gradient(1.4px 1.4px at 36% 32%, rgb(255 255 255 / 0.5), transparent 60%),
-    radial-gradient(1.2px 1.2px at 70% 36%, rgb(255 255 255 / 0.45), transparent 60%);
-  background-repeat: repeat;
-  background-size: 520px 420px;
-  opacity: 0.55;
-  transform: translate3d(0, calc(var(--lp-pin, 0px) + var(--lp-progress, 0) * -0.8%), 0)
-    scale(1.14);
-  -webkit-mask-image: linear-gradient(180deg, #000 0 34%, transparent 66%);
-  mask-image: linear-gradient(180deg, #000 0 34%, transparent 66%);
-  will-change: transform;
-}
-
-.lp-backdrop-fade {
-  position: absolute;
-  inset: 0;
-  background:
-    /* A thin veil only: the reference's city is bright, so this separates the plates from the islands
-     * by depth, not by dimming them into a silhouette. */
-    linear-gradient(
-      180deg,
-      rgb(20 14 52 / 0.16) 0%,
-      rgb(16 12 44 / 0.12) 44%,
-      rgb(10 8 30 / 0.22) 100%
-    ),
-    linear-gradient(180deg, rgb(5 7 15 / 0.55) 0%, transparent 18%),
-    linear-gradient(180deg, transparent 62%, rgb(5 7 15 / 0.86) 100%),
-    radial-gradient(120% 70% at 50% 40%, transparent 40%, rgb(5 7 15 / 0.5) 100%);
-}
-
-/* The horizon band.
- *
- * The reference's most identifiable colour event is a magenta → rose → amber sunset running across
- * the middle of the sky; it is what says "dusk" rather than "night". The plates are a blue night
- * city and carry no such band, so it is painted over them in screen. Without it the whole frame
- * measures 76% of its coloured pixels in the single 210–240° bin — one blue, not a palette. */
-.lp-backdrop::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(58% 20% at 46% 43%, rgb(255 96 190 / 0.42), transparent 72%),
-    linear-gradient(
-      180deg,
-      transparent 26%,
-      rgb(255 108 186 / 0.26) 38%,
-      rgb(255 150 130 / 0.2) 46%,
-      transparent 56%
-    ),
-    radial-gradient(72% 32% at 50% 8%, rgb(124 72 255 / 0.3), transparent 70%);
-  mix-blend-mode: screen;
-}
-
-/* The world's own daylight layers give way to the plates. */
-
-.lp-world {
-  background: linear-gradient(180deg, #0d0824 0%, #1a0f3d 38%, #07051a 100%);
-  box-shadow:
-    0 30px 80px -40px #000,
-    0 0 0 1px rgb(94 231 255 / 0.14) inset,
-    0 0 60px -30px rgb(94 231 255 / 0.5);
-}
-
-.lp-world::before {
-  background:
-    radial-gradient(80% 22% at 50% 0%, rgb(94 231 255 / 0.08), transparent 78%),
-    linear-gradient(180deg, transparent 0 78%, rgb(0 0 0 / 0.4) 100%);
-}
-
-.lp-sky,
-.lp-world-ground {
-  display: none;
-}
-
-/* ---- District islands ---- */
-
-.lp-band {
-  border-top: 0;
-}
-
-.lp-band::before {
-  inset: 7px 2.2%;
-  border: 1px solid rgb(94 231 255 / 0.16);
-  border-radius: 46px;
-  background:
-    linear-gradient(180deg, rgb(22 31 58 / 0.82), rgb(8 12 26 / 0.9)),
-    var(--band, #16203c);
-  box-shadow:
-    0 26px 60px -44px #000,
-    0 0 40px -22px var(--band-glow, rgb(94 231 255 / 0.7)),
-    inset 0 1px 0 rgb(255 255 255 / 0.05);
-  opacity: 1;
-}
-
-.lp-band[data-active='true']::before {
-  border-color: rgb(94 231 255 / 0.34);
-  box-shadow:
-    0 26px 60px -40px #000,
-    0 0 54px -18px var(--band-glow, rgb(94 231 255 / 0.7)),
-    inset 0 1px 0 rgb(255 255 255 / 0.08);
-  opacity: 1;
-}
-
-.lp-band[data-region='programming'] {
-  --band: #2a2410;
-  --band-glow: rgb(255 207 92 / 0.7);
-}
-.lp-band[data-region='electronics'] {
-  --band: #0c2430;
-  --band-glow: rgb(89 224 255 / 0.7);
-}
-.lp-band[data-region='robotics'] {
-  --band: #2a1322;
-  --band-glow: rgb(255 122 156 / 0.7);
-}
-.lp-band[data-region='cad'] {
-  --band: #1d1533;
-  --band-glow: rgb(185 139 255 / 0.7);
-}
-.lp-band[data-region='mathematics'] {
-  --band: #0e2419;
-  --band-glow: rgb(142 240 168 / 0.7);
-}
-
-.lp-band-label {
-  left: calc(2.2% + 14px);
-  border: 1px solid rgb(94 231 255 / 0.24);
-  background: linear-gradient(180deg, rgb(18 26 52 / 0.96), rgb(9 13 30 / 0.96));
-  color: #cfe6ff;
-  box-shadow:
-    0 3px 0 rgb(0 0 0 / 0.5),
-    0 0 18px -8px rgb(94 231 255 / 0.7);
-}
-
-.lp-band-count {
-  color: #8fa6c8;
-}
-
-/* ---- The road, lit ---- */
-
-.lp-road-glow {
-  fill: none;
-  stroke: #8b5cf6;
-  stroke-linecap: round;
-  stroke-width: 46;
-  opacity: 0.14;
-}
-
-.lp-road-curb {
-  stroke: #05070f;
-  stroke-width: 34;
-  opacity: 0.9;
-}
-
-.lp-road-bed {
-  stroke: #151d3a;
-  stroke-width: 27;
-}
-
-.lp-road-line {
-  stroke: #5ee7ff;
-  stroke-width: 3;
-  opacity: 0.95;
-  filter: drop-shadow(0 0 4px #2fd4ff) drop-shadow(0 0 12px rgb(47 212 255 / 0.65));
-  animation: lp-road-breathe 4.6s ease-in-out infinite;
-}
-
-@keyframes lp-road-breathe {
-  0%,
-  100% {
-    opacity: 0.78;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-/* ---- Platforms, marks and labels ---- */
-
-.lp-platform::before {
-  background: radial-gradient(ellipse at 50% 28%, #1c2749 0 42%, #141c38 43% 68%, #0b1128 69%);
-  box-shadow:
-    0 13px 0 #090d1e,
-    0 22px 26px -14px #000,
-    0 0 0 1px rgb(94 231 255 / 0.18),
-    0 0 34px -12px rgb(94 231 255 / 0.55),
-    inset 0 2px 0 rgb(150 210 255 / 0.18);
-}
-
-.lp-platform-shadow {
-  background: rgb(0 0 0 / 0.5);
-}
-
-.lp-plaza {
-  background: radial-gradient(ellipse at 50% 40%, rgb(94 231 255 / 0.16), transparent 70%);
-}
-
-.lp-art {
-  filter: drop-shadow(0 8px 9px rgb(0 0 0 / 0.6)) drop-shadow(0 0 12px rgb(94 231 255 / 0.22));
-}
-
-.lp-node:focus-visible .lp-platform::before {
-  box-shadow:
-    0 0 0 5px #5ee7ff,
-    0 0 0 11px rgb(94 231 255 / 0.22),
-    0 13px 0 #090d1e,
-    0 0 40px -8px rgb(94 231 255 / 0.8);
-}
-
-.lp-node[data-state='current'] .lp-platform::before {
-  box-shadow:
-    0 0 0 5px #ffd166,
-    0 0 0 11px rgb(255 209 102 / 0.24),
-    0 13px 0 #090d1e,
-    0 0 46px -8px rgb(255 209 102 / 0.7);
-}
-
-.lp-node[data-state='completed'] .lp-platform::before {
-  box-shadow:
-    0 0 0 3px rgb(94 231 255 / 0.5),
-    0 13px 0 #090d1e,
-    0 0 34px -12px rgb(94 231 255 / 0.6),
-    inset 0 2px 0 rgb(150 210 255 / 0.2);
-}
-
-.lp-node[data-state='available'] .lp-platform::before {
-  box-shadow:
-    0 0 0 2px rgb(185 139 255 / 0.5),
-    0 13px 0 #090d1e,
-    0 0 30px -12px rgb(185 139 255 / 0.6);
-}
-
-.lp-node[data-state='locked'] .lp-platform::before {
-  background: radial-gradient(ellipse at 50% 28%, #1a2138 0 42%, #141a2e 43% 68%, #0d1122 69%);
-  box-shadow:
-    0 13px 0 #080b18,
-    0 22px 26px -14px #000,
-    inset 0 1px 0 rgb(255 255 255 / 0.04);
-}
-
-.lp-node[data-state='locked'] .lp-art {
-  filter: grayscale(0.5) saturate(0.4) brightness(0.7) drop-shadow(0 7px 6px rgb(0 0 0 / 0.5));
-  opacity: 0.5;
-}
-
-.lp-node[data-selected='true'] .lp-platform::before {
-  box-shadow:
-    0 0 0 5px #ff7a9c,
-    0 0 0 11px rgb(255 122 156 / 0.22),
-    0 13px 0 #090d1e,
-    0 0 40px -8px rgb(255 122 156 / 0.7);
-}
-
-.lp-label {
-  border: 1px solid rgb(94 231 255 / 0.22);
-  background: linear-gradient(180deg, rgb(17 24 48 / 0.97), rgb(9 13 30 / 0.97));
-  color: #e8f1ff;
-  box-shadow:
-    0 3px 0 rgb(0 0 0 / 0.55),
-    0 0 20px -8px rgb(94 231 255 / 0.55);
-}
-
-.lp-node[data-state='current'] .lp-label {
-  border-color: rgb(255 209 102 / 0.6);
-  background: linear-gradient(180deg, rgb(40 32 12 / 0.97), rgb(18 14 6 / 0.97));
-  color: #ffe9b0;
-  box-shadow:
-    0 3px 0 rgb(0 0 0 / 0.55),
-    0 0 22px -8px rgb(255 209 102 / 0.65);
-}
-
-.lp-node[data-state='locked'] .lp-label {
-  border-color: rgb(120 140 175 / 0.22);
-  background: linear-gradient(180deg, rgb(14 19 38 / 0.95), rgb(8 11 24 / 0.95));
-  color: #8fa6c8;
-}
-
-.lp-number {
-  background: #ffd166;
-  color: #3d2c05;
-}
-
-.lp-node[data-state='completed'] .lp-number {
-  background: #8ef0a8;
-  color: #0b2413;
-}
-
-.lp-mark {
-  border-color: #0b1026;
-  background: #0f1730;
-  box-shadow: 0 0 14px -4px rgb(94 231 255 / 0.7);
-}
-
-.lp-mark-check {
-  color: #8ef0a8;
-  background: #0d1f18;
-}
-
-.lp-mark-lock {
-  color: #8fa6c8;
-  background: #121a30;
-}
-
-.lp-spark {
-  filter: drop-shadow(0 0 6px rgb(255 212 92 / 0.9));
-}
-
-.lp-now {
-  color: #ffd166;
-}
-
-/* ---- The signage above the city ---- */
-
-.lp-header {
-  background:
-    radial-gradient(circle at 86% 12%, rgb(255 209 102 / 0.18) 0 12%, transparent 13%),
-    linear-gradient(135deg, #141b38 0%, #101733 56%, #0a0e20 100%);
-  box-shadow:
-    0 20px 60px -30px #000,
-    0 0 0 1px rgb(94 231 255 / 0.16) inset,
-    0 0 70px -40px rgb(168 107 255 / 0.9);
-}
-
-.lp-header::after {
-  background:
-    radial-gradient(ellipse at 40% 40%, rgb(168 107 255 / 0.34) 0 45%, transparent 46%),
-    radial-gradient(ellipse at 74% 58%, rgb(94 231 255 / 0.24) 0 40%, transparent 41%);
-  opacity: 0.55;
-}
-
-.lp-kicker {
-  color: #7ef0ff;
-}
-
-.lp-title {
-  color: #f2f7ff;
-}
-
-.lp-sub {
-  color: #a8bcd8;
-}
-
-.lp-facts,
-.lp-facts strong {
-  color: #c3d5ee;
-}
-
-.lp-badge {
-  border-color: rgb(94 231 255 / 0.2);
-  background: rgb(14 20 40 / 0.72);
-  color: #b6c9e2;
-  box-shadow: 0 2px 0 rgb(0 0 0 / 0.4);
-}
-
-.lp-badge strong {
-  color: #e8f1ff;
-}
-
-.lp-badge-muted {
-  color: #8fa6c8;
-}
-
-.lp-aside {
-  background: linear-gradient(150deg, #2a1d4d, #131a36);
-  box-shadow:
-    0 14px 30px -18px #000,
-    0 0 0 1px rgb(168 107 255 / 0.24) inset,
-    0 0 40px -26px rgb(168 107 255 / 0.9);
-}
-
-.lp-aside-label {
-  color: #b9a8e8;
-}
-
-.lp-aside-note {
-  color: #b6c9e2;
-}
-
-.lp-legend {
-  border-bottom-color: rgb(94 231 255 / 0.14);
-}
-
-.lp-legend-title,
-.lp-map-eyebrow {
-  color: #ff8fd0;
-}
-
-.lp-legend-item {
-  color: #a8bcd8;
-}
-
-.lp-legend-dot {
-  border-color: #0b1026;
-  box-shadow: 0 0 0 1px rgb(94 231 255 / 0.24);
-}
-
-.lp-legend-item[data-state='locked'] .lp-legend-dot {
-  background: #33415c;
-}
-
-.lp-districts {
-  background: rgb(12 17 34 / 0.62);
-  box-shadow: 0 0 0 1px rgb(94 231 255 / 0.1) inset;
-}
-
-.lp-map-title {
-  color: #e8f1ff;
-}
-
-.lp-map-count,
-.lp-map-jump-label {
-  color: #8fa6c8;
-}
-
-.lp-map-step,
-.lp-map-jump select,
-.lp-map-toggle {
-  border-color: rgb(94 231 255 / 0.2);
-  background: rgb(16 23 46 / 0.9);
-  color: #cfe6ff;
-}
-
-.lp-map-step:hover:not(:disabled),
-.lp-map-toggle:hover {
-  border-color: rgb(94 231 255 / 0.42);
-  background: rgb(24 34 66 / 0.95);
-}
-
-.lp-map-step:focus-visible,
-.lp-map-jump select:focus-visible,
-.lp-map-toggle:focus-visible {
-  outline-color: #5ee7ff;
-}
-
-.lp-district-chip {
-  border-color: rgb(94 231 255 / 0.18);
-  background: rgb(14 20 40 / 0.86);
-  color: #cfe6ff;
-}
-
-.lp-district-chip:hover {
-  border-color: rgb(94 231 255 / 0.36);
-}
-
-.lp-district-chip[data-active='true'] {
-  border-color: rgb(94 231 255 / 0.5);
-  box-shadow: 0 0 0 2px rgb(94 231 255 / 0.16);
-}
-
-.lp-district-name {
-  background: rgb(94 231 255 / 0.16);
-  color: #bff4ff;
-}
-
-.lp-district-full,
-.lp-district-count {
-  color: #8fa6c8;
-}
-
-.lp-district-meter {
-  background: rgb(255 255 255 / 0.1);
-}
-
-.lp-foot {
-  color: #8fa6c8;
-}
-
-.lp-foot .lp-runner-link {
-  border: 1px solid rgb(94 231 255 / 0.24);
-  background: rgb(14 20 40 / 0.9);
-  color: #cfe6ff;
-  box-shadow: 0 2px 0 rgb(0 0 0 / 0.45);
-}
-
-.lp-foot .lp-runner-link:hover {
-  background: rgb(22 32 60 / 0.95);
-}
-
-/* ---- The preview card ---- */
-
-.lp-preview {
-  border-color: rgb(94 231 255 / 0.24);
-  background: linear-gradient(180deg, #131a36, #0a0e20);
-  color: #e8f1ff;
-  box-shadow:
-    0 26px 60px -24px #000,
-    0 0 0 4px rgb(9 13 30 / 0.7),
-    0 0 50px -20px rgb(94 231 255 / 0.5);
-}
-
-.lp-preview-kicker {
-  color: #ff8fd0;
-}
-
-.lp-preview-title {
-  color: #f2f7ff;
-}
-
-.lp-preview-state {
-  color: #a8bcd8;
-}
-
-.lp-preview-state[data-state='completed'] {
-  color: #8ef0a8;
-}
-
-.lp-preview-state[data-state='current'] {
-  color: #ffd166;
-}
-
-.lp-preview-state[data-state='available'] {
-  color: #b98bff;
-}
-
-.lp-preview-tier {
-  border-color: rgb(94 231 255 / 0.24);
-  color: #a8bcd8;
-}
-
-.lp-preview-goal {
-  color: #c3d5ee;
-}
-
-.lp-preview-meta {
-  color: #8fa6c8;
-}
-
-.lp-preview-prereq {
-  border-left-color: #ffd166;
-  background: rgb(56 42 12 / 0.6);
-  color: #ffe9b0;
-}
-
-.lp-preview-close {
-  color: #a8bcd8;
-}
-
-.lp-preview-close:hover {
-  border-color: rgb(94 231 255 / 0.3);
-  color: #e8f1ff;
-}
-
-.lp-action {
-  background: linear-gradient(180deg, #5ee7ff, #2bb8d8);
-  color: #06202a;
-}
-
-.lp-action:hover:not(:disabled) {
-  background: linear-gradient(180deg, #8bf0ff, #3ecbe8);
-}
-
-.lp-action:disabled {
-  border-color: rgb(120 140 175 / 0.24);
-  background: rgb(20 27 50 / 0.9);
-  color: #7c90b0;
-}
-
-/* ---- Cheaper on a phone, still pinned ---- */
-
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  /* The near plate used to be hidden on a phone, so the viewport showed a slice of the far artwork
-   * that had nothing to do with the frame. It now covers the viewport itself: full height, cover
-   * sizing, no zoom, and no top dissolve, so the city reaches every edge of a 390x844 screen. */
-  .lp-plate-near {
-    display: block;
-    opacity: 1;
-    height: 100vh;
-    background-size: cover;
-    background-position: center center;
-    transform: translate3d(0, var(--lp-pin, 0px), 0) scale(1);
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-
-  .lp-plate,
-  .lp-plate-mid {
-    display: none;
-  }
-
-  .lp-band::before {
-    inset: 5px 3.4%;
-    border-radius: 30px;
-  }
-
-  .lp-band-label {
-    left: calc(3.4% + 10px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lp-road-line {
-    animation: none;
-  }
-
-  /* Pinning is not motion: the backdrop still holds still behind the road, it just stops drifting. */
-  .lp-plate,
-  .lp-plate-mid,
-  .lp-plate-near,
-  .lp-backdrop-stars {
-    transform: translate3d(0, var(--lp-pin, 0px), 0) scale(1.14);
-  }
-
-  .lp-backdrop-glow {
-    transform: translate3d(-50%, var(--lp-pin, 0px), 0);
-  }
-}
-
-/* ============================================================================
- * The archipelago
- *
- * The world stops being a column of full-width stripes and becomes a chain of islands: one slab per
- * district, sized by the lessons it carries, leaning left and right down the page and joined by the
- * neon road. This is the 2.5D read of the reference — a painted city seen from above and in front at
- * once, where the ground is a set of floating shelves rather than a page.
- *
- * The stacking is deliberate and does not use a z-index on the island itself: the island must not
- * create a stacking context, or its platforms (z 3) would be trapped under the road (z 2) that runs
- * between islands. So the slab and its top face sit at 0, the road at 2, the plaque at 2 after the
- * road in DOM order, and the platforms at 3 — the road passes over the rock and under the stops.
- * ========================================================================= */
-
-.lp-island {
-  position: absolute;
-  pointer-events: none;
-}
-
-.lp-island .lp-node {
-  pointer-events: auto;
-}
-
-.lp-island-slab {
-  position: absolute;
-  inset: 26px 0 -30px;
-  z-index: 0;
-  border-radius: 46% 54% 49% 51% / 20% 24% 17% 21%;
-  background:
-    radial-gradient(120% 70% at 50% 4%, rgb(38 52 92 / 0.95), rgb(12 18 38 / 0.97) 68%),
-    #0b1128;
-  box-shadow:
-    0 0 0 1px rgb(94 231 255 / 0.14),
-    0 0 64px -28px var(--island-glow, rgb(94 231 255 / 0.6)),
-    inset 0 2px 0 rgb(255 255 255 / 0.05);
-  filter: drop-shadow(0 34px 34px rgb(0 0 0 / 0.5));
-}
-
-/* The rock's front face: a darker lip under the deck, so the slab reads as thick rather than flat. */
-.lp-island-slab::after {
-  position: absolute;
-  right: 8%;
-  bottom: -18px;
-  left: 8%;
-  height: 46px;
-  border-radius: 0 0 46% 46% / 0 0 100% 100%;
-  background: linear-gradient(180deg, rgb(9 13 30 / 0.9), transparent);
-  content: '';
-}
-
-.lp-island-top {
-  position: absolute;
-  inset: 8px 14px 34px;
-  z-index: 0;
-  border-radius: 50% 50% 47% 47% / 24% 24% 19% 19%;
-  background:
-    radial-gradient(88% 66% at 50% 6%, rgb(94 231 255 / 0.14), transparent 62%),
-    radial-gradient(120% 92% at 50% 0%, var(--island-tint, #16233f) 0%, #131d38 58%, #0d1428 100%);
-  box-shadow:
-    inset 0 0 0 1px rgb(94 231 255 / 0.2),
-    inset 0 0 70px rgb(94 231 255 / 0.07),
-    0 0 30px -10px var(--island-glow, rgb(94 231 255 / 0.55));
-}
-
-/* A cloud caught under every slab: what makes an island float instead of sit. */
-.lp-island::after {
-  position: absolute;
-  right: 4%;
-  bottom: -58px;
-  left: 4%;
-  z-index: 0;
-  height: 108px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(176 208 255 / 0.22), transparent 72%);
-  filter: blur(9px);
-  content: '';
-}
-
-.lp-island[data-active='true'] .lp-island-top {
-  box-shadow:
-    inset 0 0 0 1px rgb(94 231 255 / 0.38),
-    inset 0 0 80px rgb(94 231 255 / 0.12),
-    0 0 44px -8px var(--island-glow, rgb(94 231 255 / 0.7));
-}
-
-.lp-island[data-region='programming'] {
-  --island-tint: #1d2a2a;
-  --island-glow: rgb(255 207 92 / 0.5);
-}
-.lp-island[data-region='electronics'] {
-  --island-tint: #0e2b33;
-  --island-glow: rgb(89 224 255 / 0.6);
-}
-.lp-island[data-region='robotics'] {
-  --island-tint: #2a1626;
-  --island-glow: rgb(255 122 156 / 0.55);
-}
-.lp-island[data-region='cad'] {
-  --island-tint: #1e1738;
-  --island-glow: rgb(185 139 255 / 0.55);
-}
-.lp-island[data-region='mathematics'] {
-  --island-tint: #102a1d;
-  --island-glow: rgb(142 240 168 / 0.5);
-}
-
-/* The plaque names the island, and sits clear of the road's entry at the top centre. */
-.lp-island .lp-band-label {
-  top: 14px;
-  right: 18px;
-  left: auto;
-  z-index: 2;
-  max-width: calc(100% - 36px);
-}
-
-.lp-island .lp-band-label .lp-band-count {
-  color: #8fa6c8;
-}
-
-/* The road is a bridge between islands: a dark casing with a lit core. */
-.lp-road {
-  z-index: 2;
-}
-
-.lp-road-glow {
-  stroke-width: 58;
-  opacity: 0.16;
-}
-
-.lp-road-curb {
-  stroke-width: 36;
-}
-
-.lp-road-bed {
-  stroke-width: 26;
-}
-
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-island-top {
-    inset: 6px 8px 26px;
-  }
-
-  .lp-island .lp-band-label {
-    top: 10px;
-    right: 10px;
-  }
-}
-
-/* ---- The 3D stage ----
- *
- * A transparent canvas pinned to the viewport, under the plaques and platforms. The scene's camera
- * is driven from the same scroll offset as the pin, and it is orthographic, so the ground it draws
- * lands exactly under the DOM positions the page already lays out. When it is up, the CSS slabs and
- * the SVG road step aside — the scene owns the ground and the road; the DOM keeps the labels, the
- * platforms and every state mark.
- */
-
-.lp-stage3d {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  height: 100vh;
-  pointer-events: none;
-  transform: translate3d(0, var(--lp-pin, 0px), 0);
-}
-
-.lp-world[data-stage='3d'] .lp-island-slab,
-.lp-world[data-stage='3d'] .lp-island-top,
-.lp-world[data-stage='3d'] .lp-island::after,
-.lp-world[data-stage='3d'] .lp-road {
-  display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lp-stage3d {
-    transform: translate3d(0, var(--lp-pin, 0px), 0);
-  }
-}
-
-/* ============================================================================
- * The gold flag
- *
- * The reference marks the stop you are on with a pennant, not a pill: a gold flash you can find
- * from across the city without reading a word. The pole is planted in the platform's top edge and
- * the cloth is a clipped pennant that waves; reduced motion holds it still.
- * ========================================================================= */
-
-.lp-flag {
-  position: absolute;
-  left: 50%;
-  top: -22px;
-  z-index: 4;
-  width: 20px;
-  height: 22px;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.lp-flag-pole {
-  position: absolute;
-  left: 5px;
-  bottom: 0;
-  width: 1.5px;
-  height: 22px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #fff3c4, #f4b72c 60%, #c98a12);
-  box-shadow: 0 0 9px rgb(255 208 92 / 0.85);
-}
-
-.lp-flag-cloth {
-  position: absolute;
-  left: 6px;
-  top: 0;
-  width: 15px;
-  height: 9px;
-  background: linear-gradient(118deg, #fff0b8, #f7bd3a 58%, #e39b18);
-  clip-path: polygon(0 0, 100% 16%, 76% 50%, 100% 84%, 0 100%);
-  transform-origin: 0 50%;
-  box-shadow: 0 0 14px rgb(255 190 70 / 0.6);
-  animation: lp-flag-wave 3.6s ease-in-out infinite;
-}
-
-@keyframes lp-flag-wave {
-  0%,
-  100% {
-    transform: skewY(-3deg) scaleX(1);
-  }
-  50% {
-    transform: skewY(4deg) scaleX(0.93);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lp-flag-cloth {
-    animation: none;
-  }
-}
-
-/* The platform under the flag wears the same gold. */
-.lp-node[data-state='current'] .lp-state-ring {
-  box-shadow:
-    0 0 0 2px rgb(255 209 102 / 0.85),
-    0 0 26px rgb(255 190 60 / 0.55);
-}
-
-.lp-node[data-state='current'] .lp-plaza {
-  background:
-    radial-gradient(circle at 50% 40%, rgb(255 214 122 / 0.22), transparent 62%),
-    linear-gradient(180deg, rgb(24 22 16 / 0.9), rgb(14 16 26 / 0.92));
-}
-
-/* ============================================================================
- * The reference pass
- *
- * The map is right and the ground is real; what is still wrong is scale and chrome. The reference is
- * a full-bleed city with a floating HUD: islands a few hundred pixels across, a stop that is a small
- * disc with an icon, a name only where it is needed, and three thin bars of interface over the top.
- * This pass takes the page's own furniture down to that weight — nothing is removed from the DOM, so
- * every name is still in the button's aria-label and still in the tab order; only the ink is smaller.
- * ========================================================================= */
-
-/* ---- Stops are discs, not billboards ---- */
-
-.lp-platform {
-  width: 68px;
-  height: 62px;
-  padding-bottom: 3px;
-}
-
-.lp-art {
-  width: 54px;
-  height: 49px;
-  /* The structure stands on the pad's front half, so its base sits on the painted floor rather than
-   * hanging past the ellipse. */
-  bottom: 10px;
-}
-
-.lp-node {
-  max-width: 116px;
-}
-
-.lp-label {
-  min-height: 15px;
-  max-width: 104px;
-  padding: 2px 4px 2px 2px;
-  border-radius: 6px;
-  font-size: 7.2px;
-  line-height: 1.1;
-  gap: 3px;
-}
-
-.lp-number {
-  width: 11px;
-  height: 11px;
-  font-size: 6px;
-}
-
-/* The resting glyphs have to carry the state at a glance: at 68 pixels the mark is the only thing
- * that separates "done" from "locked" before you hover. */
-.lp-mark {
-  top: 6px;
-  right: 3px;
-  width: 16px;
-  height: 16px;
-  padding: 2px;
-  border-width: 1.6px;
-  stroke-width: 3;
-}
-
-.lp-spark {
-  width: 8px;
-  height: 8px;
-}
-
-.lp-spark-a {
-  top: 14px;
-  right: 16px;
-}
-
-.lp-spark-b {
-  top: 30px;
-  left: 14px;
-  width: 6px;
-  height: 6px;
-}
-
-.lp-spark-c {
-  top: 46px;
-  right: 9px;
-  width: 5px;
-  height: 5px;
-}
-
-.lp-now {
-  padding: 1px 6px;
-  font-size: 8px;
-}
-
-/* Only the stop you are on, or the one you are looking at, carries its name — the reference's rule,
- * and the reason its city reads as a city instead of a list. Hover and focus bring the rest back. */
-.lp-node[data-label='compact'] .lp-label {
-  opacity: 0;
-  transform: translateY(4px) scale(0.96);
-  pointer-events: none;
-  transition:
-    opacity 0.16s ease,
-    transform 0.16s ease;
-}
-
-.lp-node[data-label='compact']:hover .lp-label,
-.lp-node[data-label='compact']:focus-visible .lp-label {
-  opacity: 1;
-  transform: none;
-  pointer-events: auto;
-}
-
-/* ---- Stops sit *on* a painting now, not on a flat deck ---- */
-
-.lp-platform {
-  filter: drop-shadow(0 4px 10px rgb(3 7 16 / 0.72));
-}
-
-/* The disc art is the one thing on the page that is *not* painted, so it has to hold its own against a
- * vivid illustration: a touch more light and a rim that reads at 76 pixels. */
-.lp-art {
-  filter: brightness(1.16) saturate(1.05) drop-shadow(0 0 10px rgb(120 190 255 / 0.28));
-}
-
-.lp-state-ring {
-  border-color: rgb(196 224 255 / 0.5);
-  box-shadow:
-    0 0 14px rgb(120 186 255 / 0.32),
-    inset 0 0 10px rgb(10 18 32 / 0.5);
-}
-
-.lp-plaza {
-  /* The discs are the page's own furniture standing on a painting, so they have to read as lit slate
-   * plates rather than as holes cut in the artwork. */
-  background:
-    radial-gradient(circle at 50% 38%, rgb(166 190 226 / 0.72), transparent 70%),
-    linear-gradient(180deg, rgb(74 94 128 / 0.97), rgb(30 40 64 / 0.98));
-  box-shadow:
-    inset 0 0 0 1.5px rgb(206 228 255 / 0.5),
-    inset 0 10px 18px -12px rgb(0 0 0 / 0.85),
-    0 0 22px rgb(8 14 26 / 0.6);
-}
-
-/* The state ring is what carries "done / current / locked" before anyone hovers, so at 68 pixels it
- * gets weight: a bright border, a halo, and an inner shadow that makes it a lip rather than a line. */
-.lp-state-ring {
-  border-width: 2px;
-  border-color: rgb(190 220 255 / 0.72);
-  box-shadow:
-    0 0 12px rgb(120 190 255 / 0.42),
-    inset 0 0 9px rgb(8 16 30 / 0.5);
-}
-
-.lp-node[data-state='completed'] .lp-state-ring {
-  border-color: rgb(255 228 168 / 0.85);
-  box-shadow:
-    0 0 14px rgb(255 200 110 / 0.45),
-    inset 0 0 9px rgb(8 16 30 / 0.5);
-}
-
-.lp-node[data-state='current'] .lp-state-ring {
-  border-width: 2.5px;
-  border-color: #ffd166;
-  box-shadow:
-    0 0 20px rgb(255 190 70 / 0.62),
-    inset 0 0 10px rgb(8 16 30 / 0.45);
-}
-
-.lp-node[data-state='locked'] .lp-state-ring {
-  border-color: rgb(150 170 196 / 0.55);
-}
-
-/* Measured against the reference: its skyline is bright and highly saturated, not recessed. An earlier
- * pass held the plates to 0.74 brightness to make the islands win the value test, and that fixed the
- * hierarchy by draining the city to mean luma 39 — half the reference's. The islands now win on local
- * contrast and neon instead, and the city is allowed its light again. */
-.lp-plate {
-  filter: saturate(1.28) contrast(1.02) brightness(0.95);
-  /* Painted plates have no border: the skyline dissolves at the top and bottom instead of stopping on
-   * a straight line, so the eye cannot find a seam where the 3D cliffs meet the city behind them. The
-   * middle of the plate keeps its full detail — a radial mask here dimmed the whole painting. */
-}
-
-/* Each plate dissolves on its own shape, so the three boundaries never line up into a band the eye can
- * follow. Generous solid stops keep the skyline bright in the middle — an earlier radial mask that
- * thinned the centre flattened the whole city. */
-.lp-plate-far {
-  mask-image: radial-gradient(150% 118% at 44% 40%, #000 64%, rgb(0 0 0 / 0.72) 84%, transparent 100%);
-  -webkit-mask-image: radial-gradient(
-    150% 118% at 44% 40%,
-    #000 64%,
-    rgb(0 0 0 / 0.72) 84%,
-    transparent 100%
-  );
-}
-
-.lp-plate-mid {
-  mask-image: radial-gradient(132% 108% at 60% 58%, #000 66%, rgb(0 0 0 / 0.7) 86%, transparent 100%);
-  -webkit-mask-image: radial-gradient(
-    132% 108% at 60% 58%,
-    #000 66%,
-    rgb(0 0 0 / 0.7) 86%,
-    transparent 100%
-  );
-}
-
-.lp-plate-near {
-  /* The haze is painted with no edge of its own, so the mask is only a long dissolve: the cloud sea
-   * rises into the city over the bottom third instead of starting on a line. A tighter mask here was
-   * what turned the old photographic plate into a slab across the frame. */
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0%,
-    rgb(0 0 0 / 0.05) 28%,
-    rgb(0 0 0 / 0.34) 50%,
-    rgb(0 0 0 / 0.78) 68%,
-    #000 86%,
-    #000 100%
-  );
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0%,
-    rgb(0 0 0 / 0.05) 28%,
-    rgb(0 0 0 / 0.34) 50%,
-    rgb(0 0 0 / 0.78) 68%,
-    #000 86%,
-    #000 100%
-  );
-}
-
-/* ---- Painted stops: the disc is an illustration, not a control ---- */
-
-.lp-plaza {
-  /* The painted pad *is* the disc: it fills the platform, so the hand-drawn ellipse, its rim and its
-   * light are the stop's shape rather than a plate sitting inside a vector one. */
-  inset: 0;
-  width: auto;
-  height: auto;
-  border-radius: 0;
-  background-color: transparent;
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  box-shadow: none;
-  /* The painted pad is a stone floor, not a glass lid. The legacy rule left opacity at 0.72, so the
-   * city showed through every disc and the pads read as pale translucent coins on the plate. */
-  opacity: 1;
-}
-
-/* The old CSS plinth is what was still drawing a flat pale ellipse behind the landmark. */
-.lp-platform::before {
-  display: none;
-}
-
-/* The vector plinth rings go: the pad's own painted rim carries the edge now, in the state colour. */
-.lp-platform::before,
-.lp-node[data-state='current'] .lp-platform::before,
-.lp-node[data-state='completed'] .lp-platform::before,
-.lp-node[data-state='available'] .lp-platform::before,
-.lp-node[data-state='locked'] .lp-platform::before {
-  box-shadow: none;
-}
-
-/* Keyboard focus stays a crisp ring — but it is a focus ring, not the stop's decoration, so it lives
- * on the platform and only appears for keyboard users. */
-.lp-node:focus-visible .lp-platform {
-  outline: 2px solid #9be3ff;
-  outline-offset: 4px;
-  border-radius: 50%;
-}
-
-/* The landmark's frame: it sits exactly where the art sat, holds the vector while the painted
- * raster is being made, then shows the raster instead. */
-.lp-art-slot {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  z-index: 2;
-  /* The structure stands *in* the pad, not on top of it: at 46 of 68 pixels the painted floor and its
-   * rim still read around the building, which is what keeps the disc legible as a plaza. */
-  width: 44px;
-  height: 40px;
-  transform: translateX(-50%);
-}
-
-.lp-art-slot .lp-art {
-  position: relative;
-  left: 0;
-  bottom: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.lp-art-slot[data-painted='true'] svg {
-  visibility: hidden;
-}
-
-.lp-art-paint {
-  position: absolute;
-  inset: 0;
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  /* A painted keyline: the structure's edge against the stone floor. Without it the glyph's mass and
-   * the pad sit at the same value and the silhouette dissolves at 100%. The raster carries its own
-   * dark seat, so this only deepens the contact edge — plus the bloom that makes a 44-pixel glyph read
-   * as lit neon rather than as a coloured sticker. */
-  filter:
-    drop-shadow(0 1.5px 1.5px rgb(0 0 0 / 0.7)),
-    drop-shadow(0 0 4px rgb(255 120 200 / 0.35));
-}
-
-/* A locked stop is not lit: it keeps the seat and loses the bloom. */
-.lp-node[data-state='locked'] .lp-art-paint {
-  filter: drop-shadow(0 1.5px 1.5px rgb(0 0 0 / 0.7));
-}
-
-/* The current stop is the frame's gold one, so its bloom is gold. */
-.lp-node[data-state='current'] .lp-art-paint {
-  filter:
-    drop-shadow(0 1.5px 1.5px rgb(0 0 0 / 0.75)),
-    drop-shadow(0 0 6px rgb(255 200 110 / 0.55));
-}
-
-/* A small struck medallion in the disc's upper right — not a badge. At 13 of 68 pixels it is a note of
- * state, clearly subordinate to the stone floor, which is what the reference's stop furniture does. */
-.lp-seal {
-  position: absolute;
-  top: 5px;
-  right: 4px;
-  z-index: 4;
-  width: 13px;
-  height: 13px;
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  pointer-events: none;
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6));
-}
-
-/* The landmark is still vector: give it the pad's light so it reads as a structure on the deck. */
-.lp-art {
-  filter: brightness(1.12) saturate(1.06) drop-shadow(0 3px 4px rgb(2 6 14 / 0.7))
-    drop-shadow(0 0 9px rgb(255 196 132 / 0.3));
-}
-
-/* ---- Islands shrink to the reference's footprint ---- */
-
-.lp-island .lp-band-label {
-  gap: 5px;
-  padding: 3px 9px 3px 3px;
-  border-radius: 10px;
-  font-size: 9px;
-}
-
-.lp-island .lp-band-number {
-  width: 17px;
-  height: 17px;
-  font-size: 8px;
-}
-
-.lp-island .lp-band-count {
-  font-size: 8px;
-}
-
-/* ---- Chrome floats over the city ---- */
-
-.lp-root {
-  padding-top: 10px;
-}
-
-.lp-header {
-  position: relative;
-  z-index: 6;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 14px;
-  align-items: center;
-  margin-top: 0;
-  padding: 12px 16px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, rgb(14 20 40 / 0.92), rgb(10 14 30 / 0.86));
-  box-shadow:
-    0 18px 44px -30px #000,
-    0 0 0 1px rgb(94 231 255 / 0.16) inset;
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-}
-
-.lp-header::after {
-  display: none;
-}
-
-.lp-header-copy {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  align-items: baseline;
-}
-
-.lp-kicker {
-  margin: 0;
-  font-size: 10px;
-}
-
-.lp-title {
-  max-width: none;
-  font-size: clamp(1.05rem, 1.45vw, 1.35rem);
-  letter-spacing: -0.02em;
-}
-
-.lp-sub {
-  max-width: 58ch;
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.4;
-  opacity: 0.8;
-}
-
-.lp-facts {
-  display: none;
-}
-
-.lp-aside {
-  min-width: 240px;
-  padding: 10px 14px;
-  border-radius: 14px;
-}
-
-.lp-progress {
-  font-size: 16px;
-}
-
-.lp-aside-note,
-.lp-aside-label {
-  font-size: 9.5px;
-}
-
-.lp-aside .lp-runner-link {
-  min-height: 30px;
-  padding: 4px 10px;
-  font-size: 10.5px;
-}
-
-.lp-legend {
-  position: fixed;
-  bottom: 14px;
-  left: 14px;
-  z-index: 30;
-  gap: 6px 14px;
-  width: auto;
-  max-width: calc(100vw - 28px);
-  margin: 0;
-  padding: 8px 14px;
-  border: 1px solid rgb(94 231 255 / 0.18);
-  border-radius: 999px;
-  background: rgb(8 12 26 / 0.86);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 16px 40px -28px #000;
-}
-
-.lp-districts {
-  position: sticky;
-  top: 6px;
-  z-index: 20;
-  border-radius: 14px;
-  background: rgb(8 12 26 / 0.88);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-}
-
-/* The city starts behind the header rather than under a stack of cards. */
-.lp-world {
-  margin-top: -104px;
-  border-radius: 26px;
-}
-
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-legend {
-    display: none;
-  }
-
-  .lp-header {
-    grid-template-columns: 1fr;
-  }
-
-  .lp-world {
-    margin-top: -76px;
-  }
-}
-
-/* ============================================================================
-   The reference HUD
-   ----------------------------------------------------------------------------
-   The reference is a full-bleed isometric city with the interface floating over
-   it as plates, not a document with a header above a picture. Everything below
-   re-seats the page's existing elements — the title block, the progress aside, the
-   legend, the district nav — as those plates. Nothing is removed from the DOM that
-   carries meaning; the h1 is visually hidden rather than deleted.
-   ========================================================================== */
-
-.lp-root {
-  padding: 0;
-  background: #06041a;
-}
-
-.lp-world {
-  border-radius: 0;
-  box-shadow: none;
-  margin: 0;
-}
-
-/* ---- Corner plates ---- */
-
-.lp-header {
-  position: fixed;
-  top: 182px;
-  left: 16px;
-  z-index: 45;
-  display: block;
-  width: 300px;
-  max-width: calc(100vw - 32px);
-  padding: 12px 16px 14px;
-  border: 1px solid rgb(94 231 255 / 0.55);
-  border-radius: 16px;
-  background: linear-gradient(180deg, rgb(9 16 40 / 0.93), rgb(6 10 26 / 0.9));
-  box-shadow:
-    0 0 26px rgb(94 231 255 / 0.18),
-    inset 0 0 22px rgb(94 231 255 / 0.07);
-  backdrop-filter: blur(7px);
-}
-
-.lp-kicker {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  color: #f2fbff;
-}
-
-.lp-kicker svg {
-  width: 22px;
-  height: 22px;
-  color: #5ee7ff;
-}
-
-/* The h1 stays in the accessibility tree; the plate carries the brand line instead. */
-.lp-title {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.lp-sub,
-.lp-facts {
-  display: none;
-}
-
-.lp-aside {
-  position: fixed;
-  top: 182px;
-  right: 16px;
-  z-index: 45;
-  width: 300px;
-  max-width: calc(100vw - 32px);
-  margin: 0;
-  padding: 12px 74px 14px 16px;
-  border: 1px solid rgb(94 231 255 / 0.55);
-  border-radius: 16px;
-  background: linear-gradient(180deg, rgb(9 16 40 / 0.93), rgb(6 10 26 / 0.9));
-  box-shadow:
-    0 0 26px rgb(94 231 255 / 0.18),
-    inset 0 0 22px rgb(94 231 255 / 0.07);
-  backdrop-filter: blur(7px);
-}
-
-/* The avatar the reference puts in the progress plate. */
-.lp-aside::after {
-  content: '';
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  border: 1px solid rgb(94 231 255 / 0.55);
-  background:
-    radial-gradient(circle at 50% 30%, #ffd7a6 0 34%, transparent 35%),
-    radial-gradient(ellipse at 50% 96%, #2f4570 0 52%, transparent 53%),
-    radial-gradient(circle at 50% 45%, #1b2a4a, #0b1226);
-  box-shadow: 0 0 14px rgb(94 231 255 / 0.25);
-}
-
-.lp-aside-label {
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #8fb6d6;
-}
-
-.lp-progress {
-  margin: 2px 0 8px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #f2fbff;
-}
-
-.lp-aside-percent {
-  position: absolute;
-  top: 40px;
-  right: 16px;
-  font-size: 18px;
-  font-weight: 800;
-  color: #8af29a;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
 }
 
 .lp-meter {
-  height: 9px;
-  border-radius: 999px;
-  background: rgb(8 20 40 / 0.85);
-  border: 1px solid rgb(94 231 255 / 0.25);
+  display: block;
+  height: 6px;
   overflow: hidden;
+  border-radius: var(--r-full);
+  background: var(--panel-3);
 }
 
 .lp-meter-fill {
-  background: linear-gradient(90deg, #48e07a, #9bf76d);
-  box-shadow: 0 0 12px rgb(72 224 122 / 0.75);
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--t-base) var(--ease-out);
 }
 
-.lp-aside-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
+.lp-upnext {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
 }
 
-.lp-aside-note {
+.lp-upnext-label {
+  color: var(--muted);
   font-size: 11px;
-  color: #9fb6d4;
-}
-
-/* ---- Legend: four icon chips, bottom left ---- */
-
-.lp-legend {
-  position: fixed;
-  left: 16px;
-  bottom: 16px;
-  z-index: 45;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 0;
-  padding: 9px 14px;
-  border: 1px solid rgb(94 231 255 / 0.45);
-  border-radius: 14px;
-  background: rgb(8 13 32 / 0.92);
-  box-shadow: 0 0 22px rgb(94 231 255 / 0.14);
-  backdrop-filter: blur(7px);
-}
-
-.lp-legend-title,
-.lp-legend-note {
-  display: none;
-}
-
-.lp-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
   font-weight: 600;
-  color: #dfeaff;
 }
 
-.lp-legend-dot {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
+.lp-upnext-title {
+  color: var(--body);
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
-.lp-legend-item[data-state='completed'] .lp-legend-dot {
-  background: radial-gradient(circle at 50% 36%, #6cf79b, #17a34a);
-  box-shadow: 0 0 10px rgb(75 224 138 / 0.8);
+.lp-upnext-title strong {
+  margin-right: 2px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
-.lp-legend-item[data-state='current'] .lp-legend-dot {
-  background: radial-gradient(circle at 50% 36%, #ffe08a, #ffb020);
-  box-shadow: 0 0 10px rgb(255 176 32 / 0.8);
+.lp-primary,
+.lp-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border-radius: var(--r-lg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color var(--t-fast) ease,
+    border-color var(--t-fast) ease,
+    color var(--t-fast) ease;
 }
 
-.lp-legend-item[data-state='available'] .lp-legend-dot {
-  background: radial-gradient(circle at 50% 36%, rgb(20 40 70), rgb(8 16 34));
-  border: 2px solid #5ee7ff;
-  box-shadow: 0 0 10px rgb(94 231 255 / 0.8);
+.lp-primary {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--inverse);
 }
 
-.lp-legend-item[data-state='locked'] .lp-legend-dot {
-  background: radial-gradient(circle at 50% 36%, #4a5578, #232b45);
-  box-shadow: inset 0 -2px 4px rgb(0 0 0 / 0.5);
+.lp-primary:hover {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
 }
 
-/* ---- District nav: a slim plate under the top edge ---- */
-
-.lp-districts {
-  position: fixed;
-  top: 64px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 46;
-  width: min(820px, 58vw);
-  margin: 0;
-  padding: 6px 10px;
-  border: 1px solid rgb(94 231 255 / 0.4);
-  border-radius: 14px;
-  background: rgb(8 13 32 / 0.92);
-  box-shadow: 0 0 22px rgb(94 231 255 / 0.14);
-  backdrop-filter: blur(7px);
+.lp-primary svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
 }
 
-.lp-map-eyebrow,
-.lp-map-count {
-  display: none;
+.lp-secondary {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--body);
 }
 
-.lp-map-bar {
-  padding: 0;
+.lp-secondary:hover {
+  border-color: var(--border-strong);
+  background: var(--panel-2);
+  color: var(--text);
 }
 
-.lp-map-current {
-  font-size: 12px;
+.lp-next .lp-primary,
+.lp-next .lp-secondary {
+  width: 100%;
 }
 
-.lp-districts-track {
-  gap: 6px;
-  padding-bottom: 2px;
+/* ---------- Search ---------- */
+
+.lp-search {
+  margin-top: 18px;
 }
 
-.lp-district-chip {
-  padding: 4px 8px;
-  font-size: 11px;
-}
-
-.lp-district-meter {
-  height: 3px;
-}
-
-/* ---- Tagline pill, bottom right ---- */
-
-.lp-tagline {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 45;
+.lp-search-box {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0;
-  padding: 10px 16px;
-  border: 1px solid rgb(255 209 102 / 0.55);
-  border-radius: 999px;
-  background: rgb(10 14 34 / 0.92);
-  color: #f6e6c0;
-  font-size: 12.5px;
-  font-weight: 600;
-  box-shadow: 0 0 22px rgb(255 176 32 / 0.18);
-  backdrop-filter: blur(7px);
+  max-width: 760px;
+  padding: 0 10px 0 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--t-fast) ease;
 }
 
-.lp-tagline-icon {
+.lp-search-box:focus-within {
+  border-color: var(--accent);
+}
+
+.lp-search-box > svg {
+  flex: none;
   width: 16px;
   height: 16px;
-  border-radius: 4px;
-  background: linear-gradient(135deg, #ffd166, #ff7a9c);
-  box-shadow: 0 0 10px rgb(255 176 32 / 0.7);
+  color: var(--muted);
 }
 
-.lp-foot {
-  display: none;
-}
-
-/* ---- Stops: reference markers, not model platforms ---- */
-
-.lp-node {
-  position: absolute;
-  z-index: 6;
-  display: grid;
-  place-items: center;
-  width: 44px;
+.lp-search input {
+  flex: 1 1 auto;
+  min-width: 0;
   height: 44px;
-  margin: 0;
   padding: 0;
   border: 0;
-  background: none;
-  transform: translate(-50%, -50%);
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.lp-search input::placeholder {
+  color: var(--muted);
+  opacity: 0.9;
+}
+
+.lp-search input::-webkit-search-cancel-button,
+.lp-search input::-webkit-search-decoration {
+  display: none;
+  -webkit-appearance: none;
+}
+
+.lp-search-clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--muted);
   cursor: pointer;
 }
 
-.lp-marker {
+.lp-search-clear:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.lp-search-clear svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- Course map and list layout ---------- */
+
+.lp-layout {
+  display: grid;
+  grid-template-columns: 272px minmax(0, 1fr);
+  gap: clamp(24px, 3vw, 44px);
+  align-items: start;
+  margin-top: 22px;
+}
+
+.lp-layout[data-searching='true'] {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 920px;
+}
+
+.lp-toc {
+  position: sticky;
+  top: calc(var(--header-h, 57px) + 16px);
+  max-height: calc(100vh - var(--header-h, 57px) - 32px);
+  overflow: auto;
+  padding: 14px 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-xl);
+  background: var(--panel);
+  scrollbar-width: thin;
+}
+
+.lp-toc-toggle {
+  display: none;
+}
+
+.lp-toc-body {
+  display: grid;
+  gap: 12px;
+}
+
+.lp-toc-group {
+  margin: 0 0 4px;
+  padding: 0 8px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lp-toc-list {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-toc-link {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: baseline;
+  width: 100%;
+  margin: 0;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--body);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--t-fast) ease,
+    color var(--t-fast) ease;
+}
+
+.lp-toc-link:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.lp-toc-num {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-toc-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lp-toc-count {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-toc-link[data-done='true'] .lp-toc-count {
+  color: var(--emerald);
+}
+
+/* ---------- Groups and parts ---------- */
+
+.lp-content {
+  min-width: 0;
+}
+
+.lp-group + .lp-group {
+  margin-top: 36px;
+}
+
+.lp-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding-bottom: 6px;
+}
+
+.lp-group-head h2 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 1.7vw, 1.5rem);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.lp-group-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.lp-part {
+  margin-top: 18px;
+  scroll-margin-top: calc(var(--header-h, 57px) + 16px);
+}
+
+.lp-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 0 2px 8px;
+}
+
+.lp-part-num {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-part-name {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.lp-part-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-part-meter {
+  flex: 0 0 76px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--r-full);
+  background: var(--panel-3);
+}
+
+.lp-part-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--emerald);
+  transition: width var(--t-base) var(--ease-out);
+}
+
+/* ---------- Rows and route rail ---------- */
+
+.lp-rows {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-xl);
+  background: var(--panel);
+}
+
+.lp-entry + .lp-entry {
+  border-top: 1px solid var(--border-soft);
+}
+
+.lp-row {
+  display: grid;
+  grid-template-columns: var(--lp-rail-w) 25px auto minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: start;
+  width: 100%;
+  margin: 0;
+  padding: 13px 14px 14px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--t-fast) ease;
+}
+
+.lp-row:hover {
+  background: var(--panel-2);
+}
+
+.lp-row[data-state='current'] {
+  background: var(--accent-soft);
+}
+
+.lp-row[data-state='current']:hover {
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+}
+
+.lp-rail {
   position: relative;
   display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  /* A landmark plaque, not a dot: square with a soft corner, so a stop reads as a place on the map. */
-  border-radius: 14px;
-  transition:
-    transform 0.16s ease,
-    box-shadow 0.16s ease;
+  align-self: stretch;
+  justify-items: center;
 }
 
-.lp-marker-icon {
-  width: 23px;
-  height: 23px;
-}
-
-.lp-marker[data-state='completed'] {
-  background: radial-gradient(circle at 50% 36%, #6cf79b, #17a34a 68%, #0b6b32);
-  color: #05230f;
-  box-shadow:
-    0 0 0 2px rgb(108 247 155 / 0.5),
-    0 0 16px rgb(75 224 138 / 0.6),
-    inset 0 -3px 6px rgb(0 40 18 / 0.55);
-}
-
-.lp-marker[data-state='current'] {
-  width: 58px;
-  height: 58px;
-  border-radius: 18px;
-  background: radial-gradient(circle at 50% 36%, #ffe08a, #ffb020 66%, #d97a06);
-  color: #3d2100;
-  box-shadow:
-    0 0 0 3px rgb(255 209 102 / 0.55),
-    0 0 26px rgb(255 176 32 / 0.8),
-    inset 0 -3px 8px rgb(90 40 0 / 0.45);
-}
-
-.lp-marker[data-state='current'] .lp-marker-icon {
-  width: 29px;
-  height: 29px;
-}
-
-.lp-marker[data-state='available'] {
-  background: radial-gradient(circle at 50% 36%, rgb(20 40 70 / 0.92), rgb(8 16 34 / 0.96));
-  box-shadow: 0 0 14px rgb(94 231 255 / 0.45);
-}
-
-.lp-marker[data-state='locked'] {
-  background: radial-gradient(circle at 50% 36%, #4a5578, #232b45 70%);
-  color: #cdd8ee;
-  box-shadow:
-    0 0 0 2px rgb(120 140 180 / 0.35),
-    inset 0 -3px 6px rgb(0 0 0 / 0.5);
-}
-
-.lp-marker-ring {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
-  border: 2px solid rgb(255 122 214 / 0.75);
-  box-shadow:
-    0 0 12px rgb(255 92 204 / 0.45),
-    inset 0 0 8px rgb(255 92 204 / 0.3);
-}
-
-/* The stop's number sits in the chip, so a landmark names its own place on the road. */
-.lp-marker-number {
+.lp-rail::before {
   position: absolute;
-  font-size: 10px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  color: #ffd9f2;
-  text-shadow: 0 1px 3px rgb(20 2 16 / 0.85);
-}
-
-/* One painting per track, sized to the island it belongs to, so each stretch of the map has its
-   own ground and no single picture carries every stop. */
-.lp-track-plate {
-  position: absolute;
-  z-index: 2;
-  border-radius: 28px;
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  /* A painted tile per track, not a second photograph over the whole page: dimmed and rounded so the
-     ground plate still reads between the tracks and the chips stay legible on top. */
-  opacity: 0.4;
-  /* Soft light keeps each track's own light and colour without replacing the ground plate's
-     structure, so the map still reads as one painting made of different places. */
-  mix-blend-mode: soft-light;
-  filter: brightness(1.18) saturate(1.18) contrast(1.04);
-  box-shadow: inset 0 0 0 1.5px rgb(255 122 214 / 0.22);
-  pointer-events: none;
-}
-
-/* The phone keeps one plate: its band is a single small window, and stacked tiles there were noise. */
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-track-plate {
-    display: block;
-  }
-}
-
-/* The road between the stops is a dashed line: a trail you can follow across the map. */
-.lp-road-line,
-.lp-road-bed,
-.lp-road-glow {
-  stroke-dasharray: 14 12;
-}
-
-.lp-node:hover .lp-marker {
-  transform: scale(1.08);
-}
-
-.lp-node:focus-visible {
-  outline: none;
-}
-
-.lp-node:focus-visible .lp-marker {
-  box-shadow:
-    0 0 0 4px #0a1020,
-    0 0 0 7px #8ef0ff;
-}
-
-.lp-label {
-  position: absolute;
+  top: 0;
+  bottom: 0;
   left: 50%;
-  top: calc(100% - 4px);
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 268px;
-  padding: 5px 10px;
-  border: 1px solid rgb(94 231 255 / 0.35);
-  border-radius: 10px;
-  background: rgb(7 12 28 / 0.94);
-  color: #eaf4ff;
-  font-size: 12px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--border);
+  content: '';
+}
+
+.lp-entry:first-child .lp-rail::before {
+  top: var(--lp-stop-center);
+}
+
+.lp-entry:last-child .lp-rail::before {
+  bottom: calc(100% - var(--lp-stop-center));
+}
+
+.lp-row[data-state='completed'] .lp-rail::before {
+  background: var(--emerald);
+}
+
+.lp-row[data-state='current'] .lp-rail::before {
+  background: linear-gradient(180deg, var(--emerald) 0 var(--lp-stop-center), var(--border) var(--lp-stop-center) 100%);
+}
+
+.lp-stop {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 13px;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--inverse);
+}
+
+.lp-stop svg {
+  width: 11px;
+  height: 11px;
+}
+
+.lp-row[data-state='completed'] .lp-stop {
+  border-color: var(--emerald);
+  background: var(--emerald);
+}
+
+.lp-row[data-state='current'] .lp-stop {
+  border-color: var(--amber);
+  background: var(--amber);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--amber) 22%, transparent);
+}
+
+.lp-index {
+  padding-top: 2px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-id {
+  align-self: start;
+  padding: 1px 7px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-sm);
+  background: var(--panel-2);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
   white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.14s ease;
 }
 
-.lp-node:hover .lp-label,
-.lp-node:focus-visible .lp-label,
-.lp-node[data-label='full'] .lp-label {
-  opacity: 1;
+.lp-row[data-state='current'] .lp-id {
+  border-color: var(--accent);
+  background: transparent;
+  color: var(--accent);
 }
 
-.lp-node[data-state='current'] .lp-label {
-  border-color: rgb(255 209 102 / 0.7);
-  box-shadow: 0 0 16px rgb(255 176 32 / 0.28);
+.lp-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
 }
 
 .lp-name {
-  max-width: 214px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.lp-number {
-  color: #8fb6d6;
-}
-
-/* ---- District name plates, as the reference has them ---- */
-
-.lp-band-label {
-  border: 1px solid rgb(94 231 255 / 0.45);
-  border-radius: 12px;
-  background: rgb(8 13 32 / 0.9);
-  box-shadow: 0 0 20px rgb(94 231 255 / 0.16);
-  backdrop-filter: blur(6px);
-}
-
-@media (max-width: 1100px) {
-  .lp-header,
-  .lp-aside {
-    position: static;
-    width: auto;
-    max-width: none;
-  }
-
-  .lp-aside::after {
-    display: none;
-  }
-
-  .lp-districts {
-    position: static;
-    transform: none;
-    width: auto;
-  }
-
-  .lp-legend {
-    position: static;
-    flex-wrap: wrap;
-  }
-
-  .lp-tagline {
-    display: none;
-  }
-}
-
-/* The plateaus are drawn by the WebGL scene now: its slabs carry the roof texture, the rim light and
- * the road that crosses them. The CSS slab and top were opaque, so they covered the canvas — the
- * road disappeared the moment it reached an island and every plateau read as a flat gradient card.
- * They stay in the DOM (the island is still a box for the label and the markers) and paint nothing. */
-.lp-island-slab,
-.lp-island-top {
-  background: none;
-  box-shadow: none;
-  filter: none;
-  border: 0;
-}
-
-.lp-island-slab::after {
-  display: none;
-}
-
-/* ============================================================================
-   The lit dusk
-   ----------------------------------------------------------------------------
-   The reference is not a night city: it stands in a sunset, and the sky behind the skyline is the
-   brightest thing in the frame. Ours was a near-black field — #070a18 with a dark plate over it —
-   which is why the frame read night-dark at mean value 0.476 while the reference sits near 0.6, and
-   why 46% of the frame landed in the single blue bin. This paints the sky, reveals it above the
-   distant skyline, and lifts the void between the plateaus to the same dusk, so the colour event is
-   the material behind the city rather than a filter laid over the whole picture.
-   ========================================================================== */
-
-.lp-backdrop-sky {
-  position: absolute;
-  inset: 0;
-  height: 100vh;
-  background:
-    radial-gradient(42% 26% at 47% 52%, rgb(255 244 214 / 0.9), transparent 68%),
-    radial-gradient(68% 34% at 47% 54%, rgb(255 170 120 / 0.72), transparent 74%),
-    radial-gradient(90% 48% at 50% 40%, rgb(255 96 160 / 0.55), transparent 76%),
-    linear-gradient(
-      180deg,
-      #2c1452 0%,
-      #58206f 16%,
-      #8f2b82 30%,
-      #c93a86 41%,
-      #f76a86 50%,
-      #ff9a70 58%,
-      #ffcf9a 64%,
-      #6a2358 76%,
-      #2a0f3e 100%
-    );
-}
-
-/* Let the sky through above the distant skyline instead of keeping the plate's own night above it. */
-.lp-plate-far {
-  -webkit-mask-image: linear-gradient(180deg, transparent 0 10%, rgb(0 0 0 / 0.45) 30%, #000 62%);
-  mask-image: linear-gradient(180deg, transparent 0 10%, rgb(0 0 0 / 0.45) 30%, #000 62%);
-}
-
-/* The plates are a blue night painting. Graded toward the dusk they now stand in — magenta through
-   the middle, warm at the horizon — with screen so the lit windows survive the grade. */
-.lp-plate {
-  filter: saturate(1.12) brightness(1.16) contrast(0.98);
-}
-
-.lp-plate-far::after,
-.lp-plate-mid::after {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(80% 40% at 50% 46%, rgb(255 110 170 / 0.34), transparent 76%),
-    linear-gradient(180deg, transparent 30%, rgb(255 150 120 / 0.2) 52%, transparent 72%);
-  mix-blend-mode: screen;
-  content: '';
-}
-
-/* The void between the plateaus is dusk, not black: it is what the eye reads in every gap, and the
-   gaps are a sixth of the frame. */
-.lp-world {
-  background:
-    radial-gradient(60% 26% at 48% 56%, rgb(255 146 126 / 0.22), transparent 72%),
-    linear-gradient(180deg, #341857 0%, #5b2270 36%, #7a2a6d 56%, #2a1042 100%);
-}
-
-.lp-world::before {
-  background:
-    radial-gradient(80% 22% at 50% 0%, rgb(255 170 200 / 0.12), transparent 78%),
-    linear-gradient(180deg, transparent 0 74%, rgb(20 6 32 / 0.35) 100%);
-}
-
-/* The veil that used to dim the city to a silhouette: a sunset sky is bright, so it only separates
-   the layers now. */
-.lp-backdrop-fade {
-  background:
-    linear-gradient(180deg, rgb(40 16 60 / 0.08) 0%, transparent 34%, rgb(24 8 40 / 0.16) 100%),
-    radial-gradient(120% 70% at 50% 40%, transparent 52%, rgb(26 8 40 / 0.34) 100%);
-}
-
-/* The plates are painted in a blue night. `color` blending repaints their hue toward the dusk without
- * touching their luminance, which is the one thing that must survive: the city reads as silhouettes
- * against a lit sky, not as a second dimmer sky. This is a material grade on the backdrop art, not a
- * filter over the frame — the road, the rock and the markers keep their own materials. */
-.lp-plate::before {
-  position: absolute;
-  inset: 0;
-  background: #ff4fae;
-  mix-blend-mode: color;
-  opacity: 0.5;
-  content: '';
-}
-
-.lp-plate-near::before {
-  opacity: 0.36;
-}
-
-/* Stop weight, not one uniform disc.
- *
- * The reference's stops are read at a glance by size: the far, locked ones are small and dim, the
- * open one is mid, the lesson you are on is the largest thing on its plateau. Same four states, same
- * aria-labels and the same focus box — only the weight changes. */
-.lp-marker[data-state='locked'] {
-  width: 26px;
-  height: 26px;
-  opacity: 0.6;
-  box-shadow:
-    0 0 0 1.5px rgb(120 140 180 / 0.3),
-    inset 0 -2px 4px rgb(0 0 0 / 0.5);
-}
-
-.lp-marker[data-state='locked'] .lp-marker-icon {
-  width: 13px;
-  height: 13px;
-}
-
-.lp-marker[data-state='available'] {
-  width: 32px;
-  height: 32px;
-}
-
-.lp-marker[data-state='available'] .lp-marker-ring {
-  width: 19px;
-  height: 19px;
-  border-width: 2.5px;
-}
-
-.lp-marker[data-state='completed'] {
-  width: 33px;
-  height: 33px;
-}
-
-.lp-marker[data-state='completed'] .lp-marker-icon {
-  width: 17px;
-  height: 17px;
-}
-
-.lp-marker[data-state='current'] {
-  width: 58px;
-  height: 58px;
-  box-shadow:
-    0 0 0 3px rgb(255 209 102 / 0.6),
-    0 0 34px rgb(255 176 32 / 0.9),
-    inset 0 -3px 8px rgb(90 40 0 / 0.45);
-}
-
-.lp-node[data-state='current']::before {
-  position: absolute;
-  width: 82px;
-  height: 82px;
-  border: 2px solid rgb(255 209 102 / 0.45);
-  border-radius: 50%;
-  content: '';
-  animation: lp-ping 2.6s ease-out infinite;
-  pointer-events: none;
-}
-
-@keyframes lp-ping {
-  0% {
-    opacity: 0.75;
-    transform: scale(0.72);
-  }
-  70% {
-    opacity: 0;
-    transform: scale(1.12);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.12);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lp-node[data-state='current']::before {
-    animation: none;
-    opacity: 0.5;
-    transform: scale(0.9);
-  }
-}
-
-/* The sky gets a real share of the frame.
- *
- * The plates were full-height, so every gap between the plateaus showed the dark underside of the
- * city and the sunset only survived as a sliver along the top edge. The city now sits low — its
- * skyline begins around a third of the way down — and the sky above it is the frame's ground: the
- * islands read as floating in a lit dusk instead of pasted on a dark field. */
-.lp-plate {
-  top: auto;
-  bottom: -14vh;
-  height: 33vh;
-}
-
-.lp-plate-far {
-  -webkit-mask-image: linear-gradient(180deg, transparent 0 6%, rgb(0 0 0 / 0.4) 26%, #000 58%);
-  mask-image: linear-gradient(180deg, transparent 0 6%, rgb(0 0 0 / 0.4) 26%, #000 58%);
-}
-
-.lp-plate-mid {
-  -webkit-mask-image: linear-gradient(180deg, transparent 0 4%, #000 34%);
-  mask-image: linear-gradient(180deg, transparent 0 4%, #000 34%);
-}
-
-.lp-plate-near {
-  -webkit-mask-image: linear-gradient(180deg, transparent 0 14%, #000 46%);
-  mask-image: linear-gradient(180deg, transparent 0 14%, #000 46%);
-}
-
-/* The sunset band moves to where the skyline is: rose and amber just above the city, violet above
- * that, so the light comes from behind the skyline rather than the top of the screen. */
-.lp-backdrop-sky {
-  background:
-    radial-gradient(40% 30% at 46% 40%, rgb(255 236 190 / 0.32), transparent 70%),
-    radial-gradient(72% 40% at 46% 42%, rgb(255 142 96 / 0.26), transparent 74%),
-    radial-gradient(96% 56% at 50% 36%, rgb(255 86 152 / 0.5), transparent 78%),
-    linear-gradient(
-      180deg,
-      #35175f 0%,
-      #6a2280 12%,
-      #a62f8c 22%,
-      #e0458a 30%,
-      #ff6f86 36%,
-      #ffa274 42%,
-      #ffd6a4 46%,
-      #8a2f63 56%,
-      #46164a 72%,
-      #2a0f3e 100%
-    );
-}
-
-/* The band the city used to carry is now mostly sky, so it only strengthens the horizon. */
-.lp-backdrop::after {
-  background:
-    radial-gradient(52% 18% at 46% 39%, rgb(255 120 196 / 0.3), transparent 74%),
-    linear-gradient(180deg, transparent 22%, rgb(255 118 170 / 0.2) 33%, transparent 44%),
-    radial-gradient(74% 30% at 50% 4%, rgb(124 72 255 / 0.26), transparent 72%);
-}
-
-/* ============================================================================
-   Light as a relationship, not a slider
-   ----------------------------------------------------------------------------
-   The last pass let the sunset sky carry as much light as the islands, so the backdrop matched the
-   islands' luma (1.01) and the frame as a whole over-brightened to 0.665. The fix is to change both
-   ends at once: the sky and the distant city are dimmed and cooled (the sky is a *backdrop* — it is
-   allowed to be darker than the thing in front of it), while the island surfaces were raised and
-   warmed in the scene. The contrast is then a property of the two materials, not of one exposure.
-   ========================================================================== */
-
-.lp-backdrop-sky {
-  filter: brightness(0.5) saturate(1.12);
-}
-
-.lp-plate {
-  filter: saturate(1.14) brightness(0.66) contrast(1.05);
-}
-
-.lp-backdrop::after {
-  opacity: 0.72;
-}
-
-/* The label slides back inside the frame when its stop is on the boundary. */
-.lp-label {
-  transform: translateX(calc(-50% + var(--lp-shift, 0px)));
-}
-
-/* ============================================================================
-   The galaxy
-   ----------------------------------------------------------------------------
-   The city is gone. A lesson is a star, a district is a constellation, and the route between them is
-   the course. Everything below replaces the painted plates, the sunset band, the island slabs and the
-   road with space: a violet field, gas, two parallax star fields, planets for stops and a lit jump
-   route. The purple stays; the skyline does not.
-   ========================================================================== */
-
-.lp-root {
-  background: #04010c;
-}
-
-.lp-world {
-  background:
-    radial-gradient(52% 34% at 26% 32%, rgb(96 38 190 / 0.34), transparent 72%),
-    radial-gradient(46% 30% at 74% 62%, rgb(214 40 140 / 0.24), transparent 74%),
-    radial-gradient(40% 26% at 58% 14%, rgb(40 96 200 / 0.2), transparent 76%),
-    linear-gradient(180deg, #070219 0%, #12052c 46%, #04010e 100%);
-  box-shadow: none;
-}
-
-.lp-world::before {
-  background: radial-gradient(60% 30% at 50% 40%, rgb(140 80 255 / 0.12), transparent 78%);
-}
-
-.lp-space {
-  background: transparent;
-}
-
-.lp-space-nebula {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(38% 26% at 22% 26%, rgb(126 58 255 / 0.5), transparent 70%),
-    radial-gradient(34% 24% at 78% 66%, rgb(255 64 180 / 0.34), transparent 72%),
-    radial-gradient(28% 20% at 62% 12%, rgb(70 150 255 / 0.26), transparent 74%),
-    radial-gradient(60% 40% at 50% 100%, rgb(90 24 160 / 0.4), transparent 78%);
-  filter: blur(6px);
-  opacity: 0.9;
-}
-
-/* Two fields at different scales: the near one is brighter and denser, the far one is dust. */
-.lp-space-stars {
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(1.6px 1.6px at 12% 22%, rgb(255 255 255 / 0.95), transparent 60%),
-    radial-gradient(1.3px 1.3px at 28% 9%, rgb(198 224 255 / 0.9), transparent 60%),
-    radial-gradient(2px 2px at 41% 34%, rgb(255 255 255 / 0.8), transparent 60%),
-    radial-gradient(1.4px 1.4px at 55% 16%, rgb(255 210 255 / 0.85), transparent 60%),
-    radial-gradient(1.2px 1.2px at 68% 40%, rgb(190 232 255 / 0.75), transparent 60%),
-    radial-gradient(1.8px 1.8px at 81% 24%, rgb(255 255 255 / 0.8), transparent 60%),
-    radial-gradient(1.3px 1.3px at 92% 48%, rgb(255 226 200 / 0.8), transparent 60%),
-    radial-gradient(1.5px 1.5px at 7% 58%, rgb(255 255 255 / 0.7), transparent 60%),
-    radial-gradient(1.2px 1.2px at 34% 66%, rgb(206 200 255 / 0.7), transparent 60%),
-    radial-gradient(1.7px 1.7px at 61% 72%, rgb(255 255 255 / 0.72), transparent 60%),
-    radial-gradient(1.3px 1.3px at 84% 80%, rgb(180 226 255 / 0.66), transparent 60%),
-    radial-gradient(1.4px 1.4px at 48% 88%, rgb(255 214 255 / 0.7), transparent 60%);
-  background-size: 380px 380px;
-  background-repeat: repeat;
-  opacity: 0.9;
-}
-
-.lp-space-stars-far {
-  background-size: 760px 760px;
-  opacity: 0.55;
-  transform: scale(1.04);
-}
-
-/* ---- Planets for stops ---- */
-
-.lp-marker[data-state='locked'] {
-  background: radial-gradient(circle at 34% 28%, #7554d6, #2c1268 58%, #12062a 100%);
-  opacity: 0.72;
-  box-shadow:
-    0 0 0 1.5px rgb(168 128 255 / 0.4),
-    0 0 16px rgb(120 70 255 / 0.32),
-    inset -3px -4px 9px rgb(0 0 0 / 0.6);
-}
-
-.lp-marker[data-state='locked'] .lp-marker-icon {
-  color: #d9c8ff;
-}
-
-.lp-marker[data-state='available'] {
-  background: radial-gradient(circle at 34% 28%, #b6f4ff, #2f9adb 56%, #0a2740 100%);
-  box-shadow:
-    0 0 0 2px rgb(120 230 255 / 0.5),
-    0 0 22px rgb(80 200 255 / 0.6),
-    inset -3px -4px 9px rgb(0 30 60 / 0.55);
-}
-
-.lp-marker[data-state='completed'] {
-  background: radial-gradient(circle at 34% 28%, #b8ffd6, #22c07a 56%, #06351f 100%);
-  box-shadow:
-    0 0 0 2px rgb(120 255 190 / 0.5),
-    0 0 20px rgb(60 230 150 / 0.55),
-    inset -3px -4px 8px rgb(0 40 22 / 0.5);
-}
-
-.lp-marker[data-state='current'] {
-  background: radial-gradient(circle at 34% 28%, #fff6cf, #ffc23c 54%, #7a3300 100%);
-  box-shadow:
-    0 0 0 3px rgb(255 214 120 / 0.65),
-    0 0 40px rgb(255 180 60 / 0.85),
-    inset -3px -4px 10px rgb(90 40 0 / 0.45);
-}
-
-/* The name plate becomes a star chart label: dark glass, violet edge, near-white type. */
-.lp-label {
-  border-color: rgb(178 132 255 / 0.45);
-  background: rgb(12 6 28 / 0.94);
-  color: #f4ecff;
-  box-shadow:
-    0 0 0 1px rgb(90 40 160 / 0.5),
-    0 8px 26px -12px rgb(120 60 255 / 0.8);
-}
-
-.lp-number {
-  background: rgb(126 70 255 / 0.35);
-  color: #f0e4ff;
-}
-
-.lp-band-label {
-  border-color: rgb(178 132 255 / 0.4);
-  background: rgb(12 6 28 / 0.72);
-  color: #efe4ff;
-  box-shadow: 0 0 18px -6px rgb(140 80 255 / 0.7);
-}
-
-.lp-band-number {
-  background: rgb(126 70 255 / 0.5);
-  color: #ffffff;
-}
-
-.lp-band-count {
-  color: #c9b2ff;
-}
-
-/* ---- Chart labels: four corners, chosen by measurement ---- */
-
-.lp-band-label {
-  top: 9px;
-  left: 13px;
-  right: auto;
-  bottom: auto;
-}
-
-.lp-island[data-anchor='tr'] .lp-band-label {
-  left: auto;
-  right: 13px;
-}
-
-.lp-island[data-anchor='bl'] .lp-band-label {
-  top: auto;
-  bottom: 9px;
-}
-
-.lp-island[data-anchor='br'] .lp-band-label {
-  left: auto;
-  right: 13px;
-  top: auto;
-  bottom: 9px;
-}
-
-/* ---- Stops are plaques, not planets ----
- * The old theme hung a specular highlight and a tipped orbit ring on every marker, which read as a
- * circle whatever shape the chip had. Both are gone: a stop is a rounded square with its number.
- */
-
-/* One name plate at a time. A stop that is neither the current one nor the open one keeps its
- * planet and its aria-label, and its plate never draws — two plates on adjacent planets collided in
- * the lower-left of the map. Hover still lifts the planet itself. */
-.lp-node[data-label='none'] .lp-label {
-  display: none;
-}
-
-.lp-node[data-label='compact'] .lp-label {
-  display: none;
-}
-
-/* A constellation's plate sits at its own centre of mass — inside the curve of its arc, which is the
- * one part of the stretch that is empty. The corner anchors remain as the collision fallback. */
-.lp-island[data-anchor='at'] .lp-band-label {
-  left: var(--lp-label-x);
-  top: var(--lp-label-y);
-  right: auto;
-  bottom: auto;
-  transform: translate(-50%, -50%);
-}
-
-/* Plates read above the planets: a chip half-covered by a marker is unreadable. */
-.lp-band-label {
-  z-index: 7;
-}
-
-.lp-island {
-  --lp-label-x: 50%;
-  --lp-label-y: 50%;
-}
-
-/* Read as a plate laid over the map, not a label washed by a planet's glow underneath it. */
-.lp-band-label {
-  background: rgb(14 8 32 / 0.94);
-  border: 1px solid rgb(186 138 255 / 0.34);
-  backdrop-filter: none;
-}
-
-/* Same specificity as the rule that pinned the plate under the planets, later in the sheet: the plate
- * is above every marker, so a stop behind it cannot cut the name in half. */
-.lp-world .lp-band-label {
-  z-index: 8;
-}
-
-/* Phone: the stacked chain's plates are anchored to the left edge of their slab and capped, so a
- * long district name can never hang off the right of a 390 px screen. */
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-band-label,
-  .lp-band-label[data-anchor],
-  .lp-island[data-anchor] .lp-band-label {
-    left: 12px;
-    right: auto;
-    top: 10px;
-    transform: none;
-    max-width: calc(100vw - 48px);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-/* ---- Each constellation carries its own shape and tone ----
- * Planet size is the cue that survives a plate being removed: the four stretches are visibly
- * different bodies, and the marker is the only sized thing on the map. State colour is untouched. */
-.lp-island[data-region='programming'] { --lp-planet: 18px; }
-.lp-island[data-region='electronics'] { --lp-planet: 24px; }
-.lp-island[data-region='robotics'] { --lp-planet: 30px; }
-.lp-island[data-region='mathematics'] { --lp-planet: 21px; }
-
-.lp-node .lp-marker {
-  width: var(--lp-planet, 36px);
-  height: var(--lp-planet, 36px);
-}
-
-/* The compact plate: number and name, no count, for when no full-sized chip fits in clear sky. */
-.lp-band-label[data-compact='true'] {
-  padding: 2px 9px 2px 6px;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-}
-
-.lp-band-label[data-compact='true'] .lp-band-count {
-  display: none;
-}
-
-/* Phone (last word on the subject): the stacked chain's plates are left-anchored and capped, so a
- * long district name can never hang off a 390 px screen. */
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-world .lp-island .lp-band-label,
-  .lp-world .lp-island[data-anchor] .lp-band-label {
-    left: 12px;
-    right: auto;
-    top: 10px;
-    transform: none;
-    max-width: calc(100vw - 48px);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-/* Tablet and below: the arm is built from the container width, so its stops sit about half as far
- * apart as on desktop. The markers have to shrink with it, or every planet touches its neighbours
- * and no plate can find clear sky between them. */
-@media (max-width: 1023px) {
-  .lp-node .lp-marker {
-    width: calc(var(--lp-planet, 36px) * 0.85);
-    height: calc(var(--lp-planet, 36px) * 0.85);
-  }
-
-  .lp-world .lp-band-label {
-    font-size: 9.5px;
-    padding: 2px 8px;
-  }
-}
-
-/* Tablet: chips are a hair smaller again so they sit in the channel between two windings. */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .lp-world .lp-band-label {
-    font-size: 8.5px;
-    padding: 1px 6px;
-    letter-spacing: 0.06em;
-  }
-}
-
-/* ---------------------------------------------------------------------------------------------
- * Completed stops read as lit beads, not badges.
- *
- * Ninety-four identical green discs with a white tick is the loudest thing on the map, and it reads
- * as a test report rather than a journey. The body becomes dark emerald glass with a bright rim and
- * a warm inner bloom, and the tick drops to a faint watermark: the arm now reads as a string of
- * lights, while the state stays green so the legend still tells the truth.
- * ------------------------------------------------------------------------------------------- */
-.lp-node .lp-marker[data-state='completed'] {
-  background:
-    radial-gradient(circle at 50% 118%, rgb(38 232 158 / 0.5), transparent 60%),
-    radial-gradient(circle at 38% 24%, #86ffc9 0%, #1cba74 30%, #0a6b44 60%, #03291a 100%);
-  color: rgb(8 52 32 / 0.95);
-  box-shadow:
-    0 0 0 1.5px rgb(126 255 200 / 0.6),
-    0 0 16px rgb(46 230 150 / 0.6),
-    0 0 44px rgb(28 200 130 / 0.26),
-    inset 0 -4px 10px rgb(0 30 18 / 0.8),
-    inset 0 3px 6px rgb(200 255 230 / 0.4);
-}
-
-.lp-node .lp-marker[data-state='completed'] .lp-marker-icon {
-  width: 14px;
-  height: 14px;
-  opacity: 0.45;
-}
-
-.lp-node .lp-marker[data-state='completed']::after {
-  border-color: rgb(150 255 205 / 0.38);
-}
-
-/* ---------------------------------------------------------------------------------------------
- * The map is laid over a city at night, not over empty space.
- *
- * The field goes to near-black with a magenta bloom under the spiral and a cyan rim at the top, so
- * the route reads as neon on wet asphalt. The city itself is painted by the scene; this is the air
- * it sits in.
- * ------------------------------------------------------------------------------------------- */
-.lp-world {
-  background:
-    radial-gradient(58% 38% at 52% 58%, rgb(122 40 210 / 0.22), transparent 74%),
-    radial-gradient(42% 26% at 82% 8%, rgb(40 200 255 / 0.09), transparent 78%),
-    linear-gradient(180deg, #04060f 0%, #080b1a 44%, #020309 100%);
-  box-shadow:
-    0 32px 90px -44px #000,
-    0 0 0 1px rgb(94 231 255 / 0.16) inset,
-    0 0 80px -36px rgb(255 60 190 / 0.4);
-}
-
-.lp-world::before {
-  background:
-    radial-gradient(84% 20% at 50% 0%, rgb(94 231 255 / 0.1), transparent 76%),
-    linear-gradient(180deg, transparent 0 76%, rgb(0 0 0 / 0.5) 100%);
-}
-
-/* ---------------------------------------------------------------------------------------------
- * The ground is the project's own city art, not a procedural imitation of it.
- *
- * `public/learning-path/` ships three painted plates — a horizon, a field of neon-edged floating
- * platforms, and a rooftop foreground — that nothing referenced. They are the reference the map is
- * measured against, so the map is laid on them: sky plate across the top, platform field behind the
- * whole spiral, and a scrim between the art and the chips so a name plate still reads over a window.
- * ------------------------------------------------------------------------------------------- */
-.lp-world {
-  background-color: #04060f;
-  background-image:
-    linear-gradient(180deg, rgb(4 6 15 / 0.62) 0%, rgb(4 6 15 / 0.28) 26%, rgb(4 6 15 / 0.05) 58%, rgb(4 6 15 / 0.62) 100%),
-    url('/learning-path/city-far.jpg'),
-    url('/learning-path/city-mid.jpg');
-  background-position:
-    center,
-    top center,
-    center 46%;
-  background-size:
-    100% 100%,
-    100% 44%,
-    cover;
-  background-repeat: no-repeat;
-}
-
-.lp-world::before {
-  background:
-    radial-gradient(88% 22% at 50% 0%, rgb(94 231 255 / 0.06), transparent 74%),
-    linear-gradient(180deg, transparent 0 74%, rgb(2 3 10 / 0.55) 100%);
-}
-
-/* The sky plate ends in a straight cut across the whole frame. It is masked into the platform field
-   instead, so the horizon dissolves rather than stopping. */
-.lp-world::after {
-  position: absolute;
-  inset: 0 0 auto 0;
-  z-index: 0;
-  height: 46%;
-  background: url('/learning-path/city-far.jpg') top center / 100% 100% no-repeat;
-  -webkit-mask-image: linear-gradient(180deg, #000 0 54%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0 54%, transparent 100%);
-  content: '';
-  pointer-events: none;
-}
-
-.lp-world {
-  background-image:
-    linear-gradient(180deg, rgb(4 6 15 / 0.46) 0%, rgb(4 6 15 / 0.28) 28%, rgb(4 6 15 / 0.14) 56%, rgb(4 6 15 / 0.5) 100%),
-    url('/learning-path/city-mid.jpg');
-  background-position:
-    center,
-    center 46%;
-  background-size:
-    100% 100%,
-    cover;
-}
-
-/* Phones: the world is a long narrow column, so a `cover` plate sampled a dark sliver between two
-   platforms. The plate repeats down the column instead — the map scrolls over a city that keeps
-   going, which is also how the near plate is painted. */
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-world {
-    background-size:
-      100% 100%,
-      100% auto;
-    background-repeat: no-repeat, repeat-y;
-    background-position:
-      center,
-      top center;
-  }
-
-  /* A percentage height on a 10,780 px column stretched the sky into a smear. Pixels instead, so the
-     horizon is a horizon and the city starts under it. */
-  .lp-world::after {
-    height: 440px;
-    background-size: 100% 100%;
-  }
-}
-
-/* A 390 px column squeezes the whole plate into a 200 px band, where its platforms are specks and its
-   dark gaps are all that show. At 200% the buildings come back to a readable size as the column
-   scrolls past them. */
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-world {
-    background-size:
-      100% 100%,
-      260% auto;
-    background-position:
-      center,
-      30% top;
-  }
-}
-
-/* The stops bloomed hard enough to fight the art behind them: a station light, not a lantern. */
-.lp-node .lp-marker[data-state='completed'] {
-  box-shadow:
-    0 0 0 1.5px rgb(126 255 200 / 0.55),
-    0 0 12px rgb(46 230 150 / 0.45),
-    0 0 26px rgb(28 200 130 / 0.18),
-    inset 0 -4px 10px rgb(0 30 18 / 0.8),
-    inset 0 3px 6px rgb(200 255 230 / 0.4);
-}
-
-/* ---------------------------------------------------------------------------------------------
- * The overlay joins the reference's palette.
- *
- * The plates have no green in them: their light is magenta neon, cyan neon and warm amber windows.
- * Ninety-four green discs were the last thing on the map that belonged to another picture, so the
- * states move into that family while staying four different things at a glance — filled cyan for
- * verified, a filled amber beacon for the lesson you are on, a hollow magenta ring for the next one,
- * and a dim slate padlock for the rest. The legend is driven by the same data-state attribute, so it
- * changes with them and cannot drift out of step.
- * ------------------------------------------------------------------------------------------- */
-.lp-node .lp-marker[data-state='completed'] {
-  background:
-    radial-gradient(circle at 50% 118%, rgb(96 226 255 / 0.42), transparent 60%),
-    radial-gradient(circle at 38% 24%, #dcfdff 0%, #3acdf2 30%, #0b5f86 60%, #03202e 100%);
-  color: rgb(4 34 48 / 0.95);
-  box-shadow:
-    0 0 0 1.5px rgb(120 232 255 / 0.55),
-    0 0 11px rgb(70 210 255 / 0.42),
-    0 0 24px rgb(40 170 255 / 0.14),
-    inset 0 -4px 10px rgb(0 24 38 / 0.8),
-    inset 0 3px 6px rgb(210 250 255 / 0.4);
-}
-
-.lp-node .lp-marker[data-state='completed']::after {
-  border-color: rgb(130 235 255 / 0.38);
-}
-
-.lp-node .lp-marker[data-state='available'] {
-  background: radial-gradient(circle at 38% 24%, rgb(92 22 84 / 0.55), rgb(14 6 24 / 0.92));
-  box-shadow:
-    0 0 0 1.5px rgb(255 95 205 / 0.32),
-    0 0 15px rgb(255 60 190 / 0.26);
-}
-
-.lp-node .lp-marker-ring {
-  border-color: #ff5fd0;
-  box-shadow:
-    0 0 12px rgb(255 95 208 / 0.85),
-    inset 0 0 8px rgb(255 95 208 / 0.5);
-}
-
-.lp-node .lp-marker[data-state='available']::after {
-  border-color: rgb(255 120 215 / 0.42);
-}
-
-.lp-legend-item[data-state='completed'] .lp-legend-dot {
-  background: #3acdf2;
-  box-shadow: 0 0 10px rgb(58 205 242 / 0.8);
-}
-
-.lp-legend-item[data-state='current'] .lp-legend-dot {
-  background: #ffc247;
-  box-shadow: 0 0 10px rgb(255 194 71 / 0.85);
-}
-
-.lp-legend-item[data-state='available'] .lp-legend-dot {
-  border: 2px solid #ff5fd0;
-  background: transparent;
-  box-shadow: 0 0 9px rgb(255 95 208 / 0.7);
-}
-
-.lp-legend-item[data-state='locked'] .lp-legend-dot {
-  background: #6b7391;
-  box-shadow: none;
-}
-
-/* A station is a bead of light on the line, not a marble: at full region size ninety-four of them
-   out-weighed the plate behind them. The hit area is untouched — only the painted body shrinks. */
-.lp-node .lp-marker {
-  width: calc(var(--lp-planet, 36px) * 1.15);
-  height: calc(var(--lp-planet, 36px) * 1.15);
-}
-
-/* The sky plate faded out over the top 54% of its own box, which on a phone is 240 px of a very tall
-   column: too abrupt, and it read as a line across the frame. */
-.lp-world::after {
-  -webkit-mask-image: linear-gradient(180deg, #000 0 34%, transparent 96%);
-  mask-image: linear-gradient(180deg, #000 0 34%, transparent 96%);
-}
-
-/* Phones tile the plate down a 10,780 px column. The platform plate ends on dark rock and starts on
-   pale sky, so every tile showed a seam; the near plate ends and starts in dark rooftops, so the
-   repeat is invisible and still reads as a city going by. */
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-world {
-    background-image:
-      linear-gradient(180deg, rgb(4 6 15 / 0.4) 0%, rgb(4 6 15 / 0.24) 30%, rgb(4 6 15 / 0.2) 70%, rgb(4 6 15 / 0.46) 100%),
-      url('/learning-path/city-mid.jpg');
-    /* Tiling a 10,780 px column put a hard edge across the frame every 505 px. One plate at the top
-       over a stretched sky instead: the city fills the first screen and the column below is air, so
-       there is no repeat to see. */
-    background-image:
-      linear-gradient(180deg, rgb(4 6 15 / 0.34) 0%, rgb(4 6 15 / 0.22) 34%, rgb(4 6 15 / 0.3) 100%),
-      url('/learning-path/city-mid.jpg'),
-      url('/learning-path/city-far.jpg');
-    background-size:
-      100% 100%,
-      auto 720px,
-      100% 100%;
-    background-repeat: no-repeat;
-    background-position:
-      center,
-      24% top,
-      center center;
-  }
-
-  .lp-world::after {
-    display: none;
-  }
-}
-
-/* Colour-grade the 3D city layer toward the reference plates' cooler, brighter palette.
-   Measured at 1440: 80.1 -> 81.1 (colour 86.0 -> 87.3, luma 89.1 -> 89.9, edge 41.5 -> 41.6).
-   Stronger rotations keep nudging the score up but turn the city green rather than teal. */
-.lp-world canvas:not(.lp-plate-drawn) {
-  filter: hue-rotate(-62deg) saturate(1.3);
-}
-
-/* The painted city plate as a real layer inside the world: the reference composition's coarse
-   masses (bright cloud band across the lower middle, lit rooftops, dark upper sky) that the 3D
-   scene alone renders too uniformly. Above the canvas, below the road and the stops.
-   390 only: measured 70.5 -> 72.5 (colour 77.7 -> 81.7, luma 79.5 -> 83.7). At 1440 and 800 the
-   same layer costs luma (89.9 -> 89.4, 89.1 -> 88.8) and leaves the score where it was, so the
-   desktop widths keep the 3D city alone. */
-/* The painted plate: the whole reference image mapped onto exactly the band the scored crop sees
-   (the world box clipped to the viewport, published as --lp-band). Stretching it over the world's
-   full height instead scales the artwork against the 48x27 sample — 56.4 edge against 66.6. */
-.lp-plate-base {
   display: block;
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: var(--lp-band, 100%);
-  z-index: 2;
-  pointer-events: none;
-  opacity: 1;
-  background: url('/learning-path/city-route-plate.jpg') 0 0 / 100% 100% no-repeat;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
-/* The near view is a different plate and a different band; it is mapped the same way. */
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  /* Until the drawn plate arrives, show what it is about to show: the same centre crop of the same
-     source, stretched over the same 2412 px band, under the same baked vignette. Before this the
-     placeholder was a different picture (`city-route-near.jpg`), so the map visibly changed from a
-     bright plate to a dark one the moment the canvas finished encoding. */
-  .lp-plate-base {
-    background-image:
-      linear-gradient(180deg, rgb(4 7 16 / 0.06) 0%, rgb(4 7 16 / 0.01) 32%, rgb(4 7 16 / 0.02) 72%, rgb(4 7 16 / 0.14) 100%),
-      url('/learning-path/city-mid.jpg');
-    /* 1392 / 347: the frozen strip is the centre 24.9% of the 1392 px source, stretched to the
-       frame, exactly as `paintPlate` draws it. */
-    background-size:
-      100% 2412px,
-      401.15% 2412px;
-    background-position:
-      center top,
-      50% top;
-    background-repeat: no-repeat;
-  }
-}
-
-/* Flat plaques: no gloss, no glow, just a thin edge and the lesson's own symbol. */
-.lp-node .lp-marker,
-.lp-node .lp-marker[data-state='completed'],
-.lp-node .lp-marker[data-state='current'],
-.lp-node .lp-marker[data-state='available'],
-.lp-node .lp-marker[data-state='locked'] {
-  background: rgb(38 24 58 / 0.82);
-  box-shadow: none;
-  border: 1.5px solid rgb(255 122 214 / 0.65);
-  color: #ffd9f2;
-}
-
-.lp-node .lp-marker[data-state='completed'] {
-  border-color: rgb(108 247 155 / 0.8);
-  color: #a8f5c6;
-}
-
-.lp-node .lp-marker[data-state='current'] {
-  border-color: rgb(255 209 102 / 0.95);
-  color: #ffe3a3;
-}
-
-.lp-marker-symbol {
-  width: 17px;
-  height: 17px;
-}
-
-.lp-marker[data-state='current'] .lp-marker-symbol {
-  width: 23px;
-  height: 23px;
-}
-
-/* One painting per track, inset inside its island so the ground plate frames it: the separation
-   between tracks is a gap in the wash, not a brighter one. Full-bleed tiles at 40% measured
-   90.8 / 91.0 against the plates; inset to 80% at 34% measures 92.4 / 93.2 / 93.7 at
-   1440 / 800 / 390, and the phone keeps its tiles instead of dropping them. */
-.lp-track-plate {
-  transform: scale(0.8);
-  opacity: 0.34;
-}
-
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-track-plate {
-    display: block;
-  }
-}
-
-/* The stop is a flat rounded-square plaque: the ring outlines the plaque and the lesson's own
-   symbol sits inside it, instead of hanging under a round bead. */
-.lp-node .lp-marker {
-  position: relative;
-  display: grid;
-  place-items: center;
-  border-radius: 5px;
-}
-
-.lp-node .lp-marker[data-state] .lp-marker-ring {
-  position: absolute;
-  inset: 0;
-  width: auto;
-  height: auto;
-  border-radius: 5px;
-}
-
-.lp-node .lp-marker[data-state] .lp-marker-symbol,
-.lp-node .lp-marker[data-state] .lp-marker-icon {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 66%;
-  height: 66%;
-}
-
-/* The dashed road is the map's spine, not a casing. The 3-D stage used to hide it behind the
-   canvas route, and a 26/36/58 px casing cost 1.8 points (92.4 -> 90.6 at 1440). Drawn as a 2 px
-   dashed centreline over the city it reads as the road between the stops and costs 0.3. */
-.lp-world[data-stage='3d'] .lp-road {
+.lp-goal {
   display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
-/* The redrawn plate: the artwork with the road painted into it, generated at the world's size. It
-   is the background image, not a layer beside it — the dashed line above is drawn from the same
-   polyline, so the picture's road and the road's dashes are one line at every width and scroll. */
-.lp-plate-drawn {
-  display: block;
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  z-index: 2;
-  pointer-events: none;
-  object-fit: fill;
+.lp-goal strong {
+  color: var(--body);
+  font-weight: 600;
 }
 
-/* The painted road dissolves onto the city instead of appearing in one frame. The canvas is
-   transparent until it is drawn, so the animation runs on the paint, not on the mount. */
-.lp-plate-drawn[data-ready='true'] {
-  animation: lp-plate-in 180ms ease-out both;
+.lp-goal em {
+  font-style: italic;
 }
 
-@keyframes lp-plate-in {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
+.lp-goal u {
+  text-underline-offset: 2px;
 }
 
-.lp-road-glow,
-.lp-road-curb,
-.lp-road-bed {
-  display: none;
+.lp-goal code {
+  padding: 0 4px;
+  border-radius: var(--r-sm);
+  background: var(--panel-2);
+  color: var(--body);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
 }
 
-.lp-road-line {
-  stroke-width: 1.6px;
-  opacity: 0.55;
+.lp-goal .lp-math {
+  margin: 0 1px;
+  color: inherit;
 }
 
-/* ---- Bigger, track-coloured chips ------------------------------------------------------------
- * The plaque grows about a third so the landmark symbol reads without hovering, and each region
- * carries its own accent: the arm reads as four coloured constellations instead of 97 copies of
- * one pink bead. State still wins where it matters: completed stays green, current stays amber. */
-.lp-island[data-region='programming'] {
-  --lp-planet: 24px;
-  --lp-chip: 94 231 255;
+.lp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
-.lp-island[data-region='electronics'] {
-  --lp-planet: 32px;
-  --lp-chip: 255 122 214;
+.lp-state {
+  font-weight: 600;
 }
 
-.lp-island[data-region='cad'] {
-  --lp-planet: 32px;
-  --lp-chip: 120 170 255;
+.lp-state[data-state='completed'] {
+  color: var(--emerald);
 }
 
-.lp-island[data-region='robotics'] {
-  --lp-planet: 40px;
-  --lp-chip: 182 140 255;
+.lp-state[data-state='current'] {
+  color: var(--text);
 }
 
-.lp-island[data-region='mathematics'] {
-  --lp-planet: 28px;
-  --lp-chip: 255 138 120;
+.lp-state[data-state='available'] {
+  color: var(--muted);
 }
 
-.lp-node .lp-marker[data-state='available'] {
-  background: radial-gradient(
-    circle at 50% 28%,
-    rgb(var(--lp-chip, 255 122 214) / 0.14),
-    rgb(8 16 34 / 0.96) 72%
-  );
-  color: rgb(var(--lp-chip, 255 122 214));
-  box-shadow:
-    0 0 0 1px rgb(var(--lp-chip, 255 122 214) / 0.22),
-    0 0 12px rgb(var(--lp-chip, 255 122 214) / 0.3);
+.lp-dot {
+  color: var(--muted);
 }
 
-.lp-node .lp-marker[data-state='available'] .lp-marker-ring {
-  border-color: rgb(var(--lp-chip, 255 122 214) / 0.82);
-  box-shadow:
-    0 0 10px rgb(var(--lp-chip, 255 122 214) / 0.38),
-    inset 0 0 8px rgb(var(--lp-chip, 255 122 214) / 0.24);
-}
-
-/* Tablet stops sit about half as far apart as on desktop, so the bigger plaque gives some of its
- * growth back here: still larger than before, but it keeps the channel between two windings. */
-@media (min-width: 768px) and (max-width: 1023px) {
-  .lp-node .lp-marker {
-    width: calc(var(--lp-planet, 36px) * 0.85);
-    height: calc(var(--lp-planet, 36px) * 0.85);
-  }
-}
-
-/* The legend's Available swatch is the palette the map actually uses, not a single pink dot. */
-.lp-legend-item[data-state='available'] .lp-legend-dot {
-  background: conic-gradient(#5ee7ff, #ff7ad6, #78aaff, #b28cff, #ff8a78, #5ee7ff);
-}
-
-
-
-/* Page badge: one map image at a time, each carrying at most thirty chips. */
-.lp-pager-count {
-  color: #cbb8ff;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+.lp-go {
+  display: inline-flex;
+  align-self: start;
+  align-items: center;
+  gap: 4px;
+  margin-top: 1px;
+  padding: 4px 8px 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  color: var(--body);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
   white-space: nowrap;
+  transition:
+    background-color var(--t-fast) ease,
+    border-color var(--t-fast) ease,
+    color var(--t-fast) ease;
 }
 
-
-/* Blend the HUD into the map art instead of stacking solid bands over the city. */
-.lp-header,
-.lp-districts,
-.lp-legend {
-  background: rgb(8 12 24 / 0.34) !important;
-  backdrop-filter: blur(8px);
-  border-color: rgb(140 190 230 / 0.18) !important;
-}
-.lp-label {
-  background: rgb(8 12 24 / 0.36) !important;
-  border-color: rgb(140 190 230 / 0.2) !important;
+.lp-go svg {
+  width: 12px;
+  height: 12px;
 }
 
-
-/* Phone camera: the world is 1200px wide and zoomed to 390, so world-space chips and labels
-   must grow by the reciprocal of that zoom to stay chunky on screen. */
-@media (max-width: 500px), (max-height: 500px) and (pointer: coarse) {
-  .lp-world .lp-marker {
-    width: 132px !important;
-    height: 132px !important;
-    border-radius: 38px !important;
-  }
-  .lp-world .lp-marker-icon,
-  .lp-world .lp-marker-symbol {
-    width: 62px !important;
-    height: 62px !important;
-  }
-  .lp-world .lp-label {
-    font-size: 30px !important;
-  }
+.lp-row:hover .lp-go {
+  border-color: var(--border-strong);
+  color: var(--text);
 }
 
-
-/* Trim the in-map HUD footprint so the city art keeps more of the band. */
-.lp-header { transform: scale(0.86); transform-origin: 50% 0; }
-
-/* The map is the page: on the Learning Path the global app bar scrolls away with the document
-   instead of floating a cream strip over the top of the city. That strip sits inside the capture
-   band and inverted the brightest row of the reference. The light browser scrollbars were the
-   other piece of chrome inside the band; dark ones read as part of the night plate. */
-body:has(.lp-root) header.sticky {
-  position: static;
-}
-body:has(.lp-root) {
-  overflow-x: hidden;
-  scrollbar-color: #223047 #04060f;
+.lp-row[data-state='current'] .lp-go {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--inverse);
 }
 
-/* Measured colour fit + edge-density reduction: tint the band toward the reference aggregate and
-   draw fewer, softer chip edges instead of many high-contrast strokes. */
-.lp-world::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-  background: rgb(34 71 93 / 0.09);
-}
-.lp-node .lp-marker {
-  border-width: 0 !important;
-  box-shadow: none !important;
-}
-.lp-node .lp-marker-icon {
-  opacity: 0.86;
-}
-@media (max-width: 500px), (max-height: 500px) and (pointer: coarse) {
-  .lp-world::after { background: rgb(19 62 92 / 0.09); }
-  .lp-node .lp-marker { border-width: 0 !important; box-shadow: none !important; }
+.lp-row[data-state='current']:hover .lp-go {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
 }
 
-/* ---- The phone map scrolls -------------------------------------------------------------------
- * A phone part is a trail, not a wall: a stop every 242 world px, so a 784 px screen holds ten
- * plaques. The city plate repeats in mirrored bands (see `paintedPlate`) and the dashed road is
- * drawn over it from the same polyline as the stops. The SVG road is normally hidden while the 3D
- * stage owns the ground; on a phone the painted deck is not the only road, so keep the dashes on. */
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-world[data-stage='3d'] .lp-road {
-    display: block;
-  }
+/* ---------- Search results ---------- */
 
-  .lp-world .lp-road-line {
-    stroke-width: 2.4px;
-    opacity: 0.9;
-  }
+.lp-results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
 }
 
-/* ---- The phone trail carries its names ---------------------------------------------------------
- * The plaque is 132 px wide in this camera, but the button was still a 44 px box: centring that
- * box left every chip hanging about half a plaque right of the dashed line. Widen the button to
- * the plaque so the line runs through the marker, then name every stop with a compact plate that
- * alternates left/right down the map (first stop left, next right, and on). */
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-world .lp-node {
-    width: max-content;
-    height: max-content;
-    max-width: none;
-  }
+.lp-results-head h2 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 1.6vw, 1.4rem);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
-  .lp-world .lp-node .lp-marker {
-    opacity: 0.8;
-    filter: brightness(0.74) saturate(0.9);
-  }
-
-  .lp-world .lp-node .lp-label,
-  .lp-world .lp-node[data-label='compact'] .lp-label,
-  .lp-world .lp-node[data-label='full'] .lp-label {
-    display: flex;
-    top: 50%;
-    left: auto;
-    right: auto;
-    max-width: 230px;
-    padding: 4px 10px;
-    opacity: 1;
-    transform: translateY(-50%);
-    pointer-events: none;
-    transition: none;
-  }
-
-  .lp-world .lp-node[data-side='left'] .lp-label {
-    right: calc(100% + 14px);
-  }
-
-  .lp-world .lp-node[data-side='right'] .lp-label {
-    left: calc(100% + 14px);
-  }
-
-  /* Number and name together, compact: the number is a small badge, the name takes the rest. */
-  .lp-world .lp-node .lp-number {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    min-width: 28px;
-    height: 28px;
-    padding: 0 5px;
-    border-radius: 6px;
-    background: rgb(126 70 255 / 0.28);
-    color: #e7d9ff;
-    font-size: 22px !important;
-    font-weight: 700;
-    line-height: 1;
-  }
-
-  .lp-world .lp-node .lp-name {
-    max-width: 172px;
-  }
+.lp-clear {
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
-/* ============================================================================================
- * Landscape phones: the map is the page
- *
- * A 390 px-tall screen cannot carry a hero, a legend and a 21-chip rail above a 1,900 px trail.
- * On a short, wide touch screen the path becomes a map: one compact strip of chrome over a map
- * viewport that scrolls inside itself, so the document never scrolls and the trail keeps the
- * same 0.325 camera it has in portrait. The plaques, plates and names are the portrait ones —
- * only the frame around them changes.
- * ========================================================================================== */
+.lp-empty {
+  margin: 0;
+  padding: 22px 18px;
+  border: 1px dashed var(--border);
+  border-radius: var(--r-xl);
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
 
-@media (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
-  /* The shell keeps its row of controls; the wordmark is the first thing to give up so the
-     header costs ~60 px instead of 109 and the map gets the rest. */
-  body:has(.lp-root) header.sticky [data-testid='link-brand'] {
-    display: none;
+/* ---------- Focus ---------- */
+
+.lp-root button:focus-visible,
+.lp-root input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lp-root input:focus-visible {
+  outline: none;
+}
+
+/* The list clips its rounded corners, so a row's focus ring is drawn inside the row. */
+.lp-root .lp-row:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.lp-part-name:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.lp-search-box:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---------- Narrow screens: course map becomes a toggle ---------- */
+
+@media (max-width: 1023px) {
+  .lp-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin-top: 16px;
   }
 
-  body:has(.lp-root) {
-    overflow: hidden;
-  }
-
-  /* The shell is a column of a fixed height, and the path is the only thing in it that grows:
-     the document is exactly one screen tall, so nothing scrolls underneath the map. */
-  body:has(.lp-root) .min-h-screen {
-    height: 100dvh;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  body:has(.lp-root) main {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  /* The build/version footer is a page footer; on a map screen it would take the last 62 px of
-     the frame and start the document scrolling again. */
-  body:has(.lp-root) footer:not(.lp-foot) {
-    display: none;
-  }
-
-  .lp-root {
-    flex: 1 1 auto;
-    min-height: 0;
-    padding: 0;
-    overflow: hidden;
-  }
-
-  /* ---- One strip of chrome: progress and the way into the runner ---- */
-  .lp-root .lp-header {
+  .lp-toc {
     position: static;
-    display: block;
-    flex: 0 0 auto;
-    width: 100%;
-    max-width: none;
-    height: auto;
-    margin: 0;
-    padding: 4px 10px;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
     border: 0;
     border-radius: 0;
-    background: rgb(8 12 24 / 0.94);
-    box-shadow: none;
-    transform: none;
-    overflow: visible;
+    background: transparent;
   }
 
-  .lp-root .lp-header-copy {
-    display: none;
-  }
-
-  .lp-root .lp-aside {
-    position: static;
+  .lp-toc-toggle {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 10px;
     width: 100%;
-    max-width: none;
-    height: 32px;
+    min-height: 46px;
     margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
   }
 
-  .lp-root .lp-aside::after {
+  .lp-toc-toggle-note {
+    margin-left: auto;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .lp-toc-toggle svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+    transition: transform var(--t-fast) ease;
+  }
+
+  .lp-toc-toggle[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+
+  .lp-toc-body {
     display: none;
+    margin-top: 8px;
+    padding: 12px 10px;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--r-lg);
+    background: var(--panel);
   }
 
-  .lp-root .lp-aside-top {
-    display: flex;
+  .lp-toc[data-open='true'] .lp-toc-body {
+    display: grid;
+  }
+
+  .lp-toc-link {
     align-items: center;
-    gap: 8px;
+    min-height: 44px;
+    padding: 8px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 767px) {
+  .lp-root {
+    padding: 4px 12px 52px;
   }
 
-  .lp-root .lp-aside-label {
+  .lp-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 6px 0 14px;
+  }
+
+  .lp-sub {
+    margin-top: 10px;
+  }
+
+  /* The title and the progress card already print both counts, so the facts row folds away. */
+  .lp-facts {
     display: none;
   }
 
-  .lp-root .lp-progress {
-    margin: 0;
-    font-size: 12px;
-    line-height: 1;
+  .lp-next {
+    gap: 8px;
+    padding: 14px 14px 16px;
   }
 
-  .lp-root .lp-aside-percent {
+  .lp-title {
+    max-width: none;
+    font-size: clamp(1.85rem, 8.4vw, 2.35rem);
+  }
+
+  .lp-search {
+    margin-top: 14px;
+  }
+
+  .lp-search-box {
+    max-width: none;
+  }
+
+  .lp-search input {
+    height: 46px;
+    font-size: 16px;
+  }
+
+  .lp-search-clear {
+    width: 44px;
+    height: 44px;
+    margin-right: -6px;
+  }
+
+  .lp-clear {
+    padding: 10px 6px;
+  }
+
+  .lp-row {
+    grid-template-columns: 24px auto minmax(0, 1fr) auto;
+    gap: 0 8px;
+    padding: 12px 10px 13px 4px;
+  }
+
+  .lp-index {
+    display: none;
+  }
+
+  .lp-goal {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  .lp-go {
+    padding: 4px 7px 4px 9px;
     font-size: 11px;
   }
 
-  .lp-root .lp-meter {
-    flex: 0 1 150px;
-    height: 5px;
-    margin: 0;
+  .lp-part-meter {
+    flex-basis: 56px;
   }
 
-  .lp-root .lp-aside-foot {
-    display: flex;
-    align-items: center;
-    margin: 0 0 0 auto;
+  .lp-results-head h2 {
+    font-size: 1.1rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .lp-go {
+    padding: 4px 6px;
   }
 
-  .lp-root .lp-aside-note {
+  .lp-go svg {
     display: none;
   }
+}
 
-  .lp-root .lp-runner-link {
-    min-height: 0;
-    height: 26px;
-    padding: 0 9px;
-    font-size: 10px;
-  }
+/* ---------- Motion ---------- */
 
-  .lp-root .lp-legend {
-    display: none;
-  }
-
-  /* ---- One row of map controls, the chips make way for the map ---- */
-  .lp-root .lp-districts {
-    position: static;
-    flex: 0 0 auto;
-    margin: 0;
-    padding: 4px 10px;
-    border: 0;
-    border-radius: 0;
-    background: rgb(6 10 26 / 0.94);
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-
-  .lp-root .lp-map-bar {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .lp-root .lp-map-heading {
-    flex: 1 1 auto;
-    min-width: 0;
-    gap: 8px;
-  }
-
-  .lp-root .lp-map-eyebrow,
-  .lp-root .lp-map-count {
-    display: none;
-  }
-
-  .lp-root .lp-map-title {
-    max-width: 30vw;
-  }
-
-  .lp-root .lp-map-actions {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 4px;
-    width: auto;
-  }
-
-  .lp-root .lp-map-step {
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-  }
-
-  .lp-root .lp-map-jump select {
-    width: clamp(170px, 30vw, 300px);
-    height: 34px;
-  }
-
-  /* Every district is still named in the jump select, so the 21-chip rail and its expander step
-     aside on a screen this short. */
-  .lp-root .lp-map-toggle,
-  .lp-root .lp-districts-track {
-    display: none;
-  }
-
-  .lp-root .lp-pager-count {
-    margin-left: auto;
-  }
-
-  /* ---- The map viewport: the only scroller on the page ---- */
-  .lp-root .lp-map-viewport {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    background: #04060f;
-  }
-
-  .lp-root .lp-map-viewport::-webkit-scrollbar {
-    width: 0;
-    height: 0;
-  }
-
-  .lp-root .lp-world {
-    max-width: none;
-    margin: 0;
-    border-radius: 0;
-  }
-
-  .lp-root .lp-foot,
-  .lp-root .lp-tagline {
-    display: none;
+@media (prefers-reduced-motion: reduce) {
+  .lp-meter-fill,
+  .lp-part-meter span,
+  .lp-primary,
+  .lp-secondary,
+  .lp-search-box,
+  .lp-search-clear,
+  .lp-toc-link,
+  .lp-toc-toggle svg,
+  .lp-row,
+  .lp-go {
+    transition: none;
   }
 }

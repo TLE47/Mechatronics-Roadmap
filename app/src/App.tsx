@@ -95,7 +95,7 @@ import {
   updatePassword,
 } from './accounts';
 import { deleteAccount, exportAccountData } from './accountActions';
-import { authCallbackProblem, emailProblem, isAdminRole, passwordProblem } from './accountRules';
+import { authCallbackProblem, emailProblem, passwordProblem } from './accountRules';
 import { loadProgress, saveProgress } from './cloudProgress';
 import { parseReturnTarget } from './returnTo';
 import { defaultPublicSettings, flagOn, type PublicSettings } from './siteSettingsModel';
@@ -201,8 +201,9 @@ const IntroPage = React.lazy(() =>
 );
 
 /**
- * The Learning Path. A page, not a tab: the shell's sixteen tabs keep their snapshot and their
- * names, and a learner who never presses Lessons never downloads the city or its style sheet.
+ * The Lessons page. A page, not a tab: the shell's sixteen tabs keep their snapshot and their
+ * names, and a learner who never presses Lessons never downloads the course list or its style
+ * sheet.
  */
 const LearningPathPage = React.lazy(() =>
   import('./components/learningPath/LearningPathPage').then((module) => ({
@@ -2024,7 +2025,6 @@ export const App: React.FC = () => {
                 verified={verifiedLessons}
                 onStartLesson={startLessonFromPath}
                 onOpenRunner={() => openTabFromHome('tab-pyodide')}
-                admin={isAdminRole(accountRole)}
               />
             ) : (
               <AdminDashboard

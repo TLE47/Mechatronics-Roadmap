@@ -1,144 +1,162 @@
 #!/usr/bin/env node
 /**
- * The Learning Path in a real browser (`scripts/e2e_learning_path.mjs`,
+ * The Lessons page in a real browser (`scripts/e2e_learning_path.mjs`,
  * `npm run test:e2e:learning-path`).
  *
- * The unit suite pins the model, the serpentine, the bands and the memory. What only a browser can
- * answer is whether the page a learner actually reaches agrees with them:
+ * The unit suite pins the model and the search. What only a browser can answer is whether the
+ * page a learner actually reaches agrees with them:
  *
- *   - Lessons in the header tray opens the path, from Home and from the runner's own address;
- *   - every one of the 97 registry lessons renders in curriculum order, from Python through the
- *     math ramp, Stage 0, tracks 00–08 and every module lab, across the map images that carry at
- *     most thirty stops each;
- *   - the district map names all 21 districts and jumps to the last one, from any image, so late
- *     phases are reachable without dragging a ten-thousand-pixel page;
- *   - the real verified map produces its three states (nothing is gated), seeded and unseeded, and a phone sees the
- *     same 97 platforms with no horizontal scroll;
- *   - a platform opens a preview with its place in the whole path, Start enters the runner on that
- *     lesson, and Back returns to the path at the offset it was left at;
- *   - a platform past the current stop still previews, and offers its own Start (nothing is gated).
+ *   - the header's Lessons door opens the course list (`?view=lessons`) from Home;
+ *   - all 97 registry lessons render in order with their full titles, in 21 parts under three
+ *     group headings, with a 21-link course map;
+ *   - the three states come from the real verified map and nothing is gated;
+ *   - search filters rows live (id, title, goal, ideas, part), hides the course map, clears back
+ *     to the full list and gives an empty state for no match;
+ *   - the course map jumps to a part below the sticky header, including the last one;
+ *   - clicking a row opens the runner at that lesson, and Back returns to the list at the offset
+ *     it was left at;
+ *   - a phone gets the same 97 rows, a collapsible course map, no horizontal scroll at five
+ *     widths, tap targets at least 44 px, and the same direct row-to-lesson path;
+ *   - seeded progress moves the current row, fills part counters and shows the all-verified state.
  *
- * The suite uses its own contexts; the browser is shared. It deliberately does not click through the
- * runner beyond `lesson-brief`: the runner's grading is `e2e_focus`/`e2e_micro`'s job, and this
- * suite is about the door and the map.
+ * The suite uses its own contexts; the browser is shared. It deliberately does not click through
+ * the runner beyond `lesson-brief`: the runner's grading is other suites' job.
  */
 
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { resolveChromiumExecutable, startDevServer } from './e2e_browser_workbench.mjs';
 import { seedTourSeen } from './tour_seed.mjs';
-import { PYTHON_LESSONS } from '../app/src/data/pythonLessonsData.ts';
+import {
+  buildLearningPath,
+  filterPathLessons,
+  pathDistricts,
+  shortLessonId,
+} from '../app/src/learningPath.ts';
 
 const VERIFIED_KEY = 'mechalab_pyodide_verified_v1';
-const IDS = PYTHON_LESSONS.map((lesson) => lesson.id);
+const LAST_LESSON_KEY = 'mechalab_last_lesson_v1';
+const EMPTY = buildLearningPath({ verified: {} });
+const IDS = EMPTY.map((node) => node.lesson.id);
+const TITLES = new Map(EMPTY.map((node) => [node.lesson.id, node.lesson.title]));
+const NODES = new Map(EMPTY.map((node) => [node.lesson.id, node]));
+const DISTRICTS = pathDistricts(EMPTY);
 const LAST = IDS[IDS.length - 1];
-const BEFORE_LAST = IDS[IDS.length - 2];
-const titleOf = (id) => PYTHON_LESSONS.find((lesson) => lesson.id === id).title;
+const idsFor = (query) => filterPathLessons(EMPTY, query).map((node) => node.lesson.id);
+const ROW_SELECTOR = '[data-testid^="lp-lesson-"]';
+const RESULT_SELECTOR = '[data-testid="lp-results"] [data-testid^="lp-lesson-"]';
 
 async function waitForPath(page) {
   await page.getByTestId('learning-path').waitFor({ timeout: 30000 });
-  await page.getByTestId('lp-world').waitFor({ timeout: 30000 });
+  await page.getByTestId('lp-list').waitFor({ timeout: 30000 });
 }
 
 async function stateOf(page, id) {
   return page.getByTestId(`lp-lesson-${id}`).getAttribute('data-state');
 }
 
-/** What a jump was looking at when it gave up, so a red run names the geometry, not just a timer. */
-async function jumpState(page, id, index) {
+async function rowIds(page, selector = ROW_SELECTOR) {
   return page.evaluate(
-    ({ lessonId, chipIndex }) => {
-      const node = document.querySelector(`[data-testid="lp-lesson-${lessonId}"]`);
-      const rect = node?.getBoundingClientRect();
-      const chip = document.querySelector(`[data-testid="lp-district-${chipIndex}"]`);
-      return {
-        present: Boolean(node),
-        top: rect ? Math.round(rect.top) : null,
-        bottom: rect ? Math.round(rect.bottom) : null,
-        inner: window.innerHeight,
-        scrollY: Math.round(window.scrollY),
-        pager: document.querySelector('.lp-pager-count')?.textContent?.trim() ?? null,
-        chipActive: chip?.getAttribute('data-active') ?? null,
-        active: [...document.querySelectorAll('[data-testid^="lp-district-"][data-active="true"]')].map(
-          (item) => item.getAttribute('data-testid').replace('lp-district-', '')
-        ),
-      };
-    },
-    { lessonId: id, chipIndex: index }
+    (sel) =>
+      [...document.querySelectorAll(sel)].map((node) =>
+        node.getAttribute('data-testid').replace('lp-lesson-', '')
+      ),
+    selector
   );
 }
 
-/** Scroll the city to a district through the map, and wait until its first platform is in view. */
-async function jumpToDistrict(page, index, firstId, label = `district ${index}`) {
-  await page.getByTestId(`lp-district-${index}`).click();
-  try {
-    await page.waitForFunction(
-      (id) => {
-        const node = document.querySelector(`[data-testid="lp-lesson-${id}"]`);
-        if (!node) return false;
-        const rect = node.getBoundingClientRect();
-        // The map promises the district's first platform is *in view*, not that it rides high: a
-        // short image (the capstone's is 24 stops) can leave it near the fold on either surface, so
-        // the rule is the one both widths keep - the whole platform inside the viewport.
-        return rect.top >= 0 && rect.bottom <= window.innerHeight;
-      },
-      firstId,
-      { timeout: 20000 }
-    );
-  } catch {
-    throw new Error(
-      `${label}: ${firstId} never came into view - ${JSON.stringify(await jumpState(page, firstId, index))}`
-    );
-  }
-  // Let the smooth scroll finish before the map's active-chip assertion reads its state.
+async function waitForResultIds(page, expected) {
   await page.waitForFunction(
-    () =>
-      new Promise((resolve) => {
-        const before = window.scrollY;
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => resolve(window.scrollY === before))
-        );
-      }),
-    undefined,
-    { timeout: 10000, polling: 100 }
+    (ids) => {
+      const rows = [...document.querySelectorAll('[data-testid="lp-results"] [data-testid^="lp-lesson-"]')];
+      if (rows.length !== ids.length) return false;
+      return rows.every(
+        (row, index) => row.getAttribute('data-testid') === `lp-lesson-${ids[index]}`
+      );
+    },
+    expected,
+    { timeout: 10000 }
   );
-  // The rail is not part of this promise: turning to an image re-marks the first district that lives
-  // on it (the measured case was chip 15 active after asking for 20, with the capstone already in
-  // view), so the jump is proved by the platform it brought into view and the image it turned to,
-  // which is what the in-view wait above already establishes - only that image renders the stop.
 }
 
-/**
- * Every platform in the city, image by image.
- *
- * A map image carries at most thirty stops, so the whole registry is proved by walking the images
- * and joining them: 97 platforms, in curriculum order, each exactly once. The walk also exercises
- * the `?part=` deep link each image has.
- */
-async function everyPart(page, baseUrl) {
-  const label = await page.locator('.lp-pager-count').innerText();
-  const total = Number(label.split('/')[1]);
-  assert.ok(total > 1, `the city should be more than one image, got ${label}`);
-  const parts = [];
-  for (let part = 1; part <= total; part += 1) {
-    if (part > 1) {
-      await page.goto(`${baseUrl}?view=lessons&part=${part}`, { waitUntil: 'domcontentloaded' });
-      await waitForPath(page);
+/** Wait until smooth scrolling has come to rest over a quiet 260 ms window. */
+async function waitForScrollSettled(page) {
+  let last = null;
+  let stableSince = 0;
+  const started = Date.now();
+  while (Date.now() - started < 8000) {
+    const y = await page.evaluate(() => window.scrollY);
+    if (last !== null && Math.abs(y - last) < 0.5) {
+      if (Date.now() - stableSince >= 260) return;
+    } else {
+      last = y;
+      stableSince = Date.now();
     }
-    await page.waitForFunction(
-      () => document.querySelectorAll('[data-testid^="lp-lesson-"]').length > 0,
-      undefined,
-      { timeout: 15000 }
-    );
-    parts.push(
-      await page.evaluate(() =>
-        [...document.querySelectorAll('[data-testid^="lp-lesson-"]')].map((node) =>
-          node.getAttribute('data-testid').replace('lp-lesson-', '')
-        )
-      )
-    );
+    await page.waitForTimeout(60);
   }
-  return parts;
+  throw new Error('the page never stopped scrolling');
+}
+
+/** Click a course-map link, let the smooth scroll finish, and prove the part came into view. */
+async function jumpToPart(page, index, label) {
+  await page.getByTestId(`lp-district-${index}`).click();
+  await page.waitForTimeout(100);
+  await waitForScrollSettled(page);
+  const state = await page.evaluate((partIndex) => {
+    const part = document.querySelector(`[data-testid="lp-part-${partIndex}"]`);
+    const rect = part?.getBoundingClientRect();
+    return {
+      top: rect ? Math.round(rect.top) : null,
+      bottom: rect ? Math.round(rect.bottom) : null,
+      scrollY: Math.round(window.scrollY),
+      innerHeight: window.innerHeight,
+    };
+  }, index);
+  if (!(state.top !== null && state.top >= 0 && state.top < state.innerHeight * 0.85 && state.bottom > 0)) {
+    throw new Error(`${label}: part ${index} never came into view - ${JSON.stringify(state)}`);
+  }
+  const focused = await page.evaluate(() => document.activeElement?.id ?? '');
+  assert.equal(
+    focused,
+    `lp-part-title-${index}`,
+    `${label}: focus moves to the target part heading`
+  );
+}
+
+async function assertAccessible(page, label) {
+  await page.addScriptTag({
+    path: path.join(process.cwd(), 'node_modules', 'axe-core', 'axe.min.js'),
+  });
+  const violations = await page.evaluate(async () => {
+    const results = await window.axe.run(document.querySelector('[data-testid="learning-path"]'), {
+      runOnly: {
+        type: 'tag',
+        values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'],
+      },
+      resultTypes: ['violations'],
+    });
+    return results.violations
+      .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
+      .map(
+        (violation) =>
+          `${violation.id}: ${violation.help} (${violation.nodes.length} node${violation.nodes.length === 1 ? '' : 's'}: ${violation.nodes
+            .slice(0, 3)
+            .map((node) => node.target.join(' '))
+            .join(' | ')})`
+      );
+  });
+  assert.deepEqual(violations, [], `${label}: serious/critical axe findings: ${violations.join('; ')}`);
+}
+
+async function seedVerified(context, ids) {
+  await seedTourSeen(context);
+  await context.addInitScript(
+    ({ key, lessonIds }) => {
+      window.localStorage.setItem(key, JSON.stringify(Object.fromEntries(lessonIds.map((id) => [id, true]))));
+    },
+    { key: VERIFIED_KEY, lessonIds: ids }
+  );
 }
 
 async function main() {
@@ -150,7 +168,7 @@ async function main() {
     headless: true,
   });
   try {
-    // ---- 1. An empty browser: the whole registry, current, available, and nothing gated ----
+    // ---- 1. An empty browser: the whole list, in order, nothing gated ----
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     await seedTourSeen(context);
     const page = await context.newPage();
@@ -159,222 +177,402 @@ async function main() {
 
     await page.goto(`${baseUrl}?view=lessons`, { waitUntil: 'domcontentloaded' });
     await waitForPath(page);
+
+    assert.equal(new URL(page.url()).searchParams.get('view'), 'lessons');
+    assert.equal(await page.locator('.lp-title').innerText(), 'The whole course, in order');
     assert.equal(
       await page.getByTestId('lp-progress').innerText(),
       '0 of 97 verified',
       'an empty browser starts at zero over the whole curriculum'
     );
+    assert.equal(await page.getByTestId('lp-continue').innerText(), 'Start lesson');
+    assert.equal(await page.getByTestId('lp-continue').isEnabled(), true);
+    assert.equal(
+      (await page.locator('.lp-group-head h2').allInnerTexts()).join('|'),
+      'Start here|Core lessons|Practice labs',
+      'the list is read under three group headings'
+    );
 
-    const nodes = page.locator('[data-testid^="lp-lesson-"]');
-    // One image at a time: the plate carries at most thirty stops, so the registry is proved by
-    // walking every image and joining them.
-    const parts = await everyPart(page, baseUrl);
+    assert.deepEqual(await rowIds(page), IDS, 'all 97 rows render in registry order');
+    const shown = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-testid^="lp-lesson-"]')].map((row) => {
+        const name = row.querySelector('.lp-name');
+        const rect = name?.getBoundingClientRect();
+        return {
+          id: row.getAttribute('data-testid').replace('lp-lesson-', ''),
+          name: name?.textContent ?? '',
+          label: row.querySelector('.sr-only')?.textContent ?? '',
+          visible: Boolean(rect && rect.width > 0 && rect.height > 0),
+          meta: row.querySelector('.lp-meta')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          action: row.querySelector('.lp-go')?.textContent?.trim() ?? '',
+        };
+      })
+    );
+    for (const row of shown) {
+      const title = TITLES.get(row.id);
+      assert.equal(row.name.trim(), title, `${row.id} prints its full title, never cut`);
+      assert.equal(row.visible, true, `${row.id} name is on screen`);
+      assert.ok(row.label.includes(title), `${row.id} announces its lesson title`);
+    }
+    assert.equal(shown[0].id, 'P.1');
+    assert.ok(shown[0].label.includes('Current lesson'), 'the first row announces its state');
+    assert.ok(shown[0].meta.includes('Current lesson'));
+    assert.ok(shown[0].action === 'Start');
+    assert.ok(shown[1].meta.includes('Open'), 'the second row is open');
+    assert.equal(shown[1].action, 'Start');
+    assert.equal(
+      await page.getByTestId(`lp-lesson-${LAST}`).locator('.lp-id').innerText(),
+      shortLessonId(NODES.get(LAST).lesson),
+      'a module row prints its short code'
+    );
     assert.ok(
-      parts.every((part) => part.length > 0 && part.length <= 30),
-      'every image carries between one and thirty stops'
+      (await page.getByTestId(`lp-lesson-${LAST}`).locator('.lp-meta').innerText()).includes('Tier'),
+      'a module row names its tier'
     );
-    // The images are the registry, each stop on exactly one of them. Their concatenation is not the
-    // registry order (a page lays its own bands out and a track can continue onto the next image),
-    // so completeness is proved as a set, and the first and last stops pin the ends.
-    const joined = parts.flat();
-    assert.equal(new Set(joined).size, IDS.length, 'no lesson is drawn twice across the images');
-    assert.deepEqual(
-      [...joined].sort((a, b) => IDS.indexOf(a) - IDS.indexOf(b)),
-      IDS,
-      'the images together are the whole registry'
+
+    const parts = await page.evaluate(() =>
+      [...document.querySelectorAll('.lp-part')].map((part) => ({
+        testid: part.getAttribute('data-testid'),
+        name: part.querySelector('.lp-part-name')?.textContent ?? '',
+        count: part.querySelector('.lp-part-count')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        rows: [...part.querySelectorAll('[data-testid^="lp-lesson-"]')].map((row) =>
+          row.getAttribute('data-testid').replace('lp-lesson-', '')
+        ),
+      }))
     );
-    assert.equal(parts[0][0], IDS[0], 'the first image opens on the first lesson');
-    assert.ok(parts[parts.length - 1].includes(LAST), 'the last image carries the capstone');
-    await page.goto(`${baseUrl}?view=lessons`, { waitUntil: 'domcontentloaded' });
-    await waitForPath(page);
-    assert.equal(await nodes.count(), parts[0].length, 'the first image draws its own stops');
+    assert.equal(parts.length, 21, '21 parts');
+    for (let index = 0; index < DISTRICTS.length; index += 1) {
+      const district = DISTRICTS[index];
+      assert.equal(parts[index].testid, `lp-part-${index}`);
+      assert.equal(parts[index].name, district.label, `part ${index} heading`);
+      assert.deepEqual(
+        parts[index].rows,
+        IDS.slice(district.first, district.last + 1),
+        `part ${index} holds its own lessons, in order`
+      );
+      assert.equal(parts[index].count, `0 of ${district.count} verified`);
+    }
+    assert.equal(
+      await page.getByTestId(`lp-lesson-${LAST}`).getAttribute('data-district'),
+      'modules:08-capstones',
+      'the last row belongs to the capstone-lab part'
+    );
     assert.equal(await stateOf(page, 'P.1'), 'current');
     assert.equal(await stateOf(page, 'P.2'), 'available');
     assert.equal(await stateOf(page, 'P.2.5'), 'available');
-    // The path is a map to explore, not a queue: every stop after the current one is open, so no
-    // platform is drawn or announced as locked, and the legend explains only the three states left.
-    assert.equal(await page.locator('[data-state="locked"]').count(), 0, 'no platform is locked');
-    assert.equal(
-      await page.locator('.lp-legend-item').count(),
-      3,
-      'the legend explains the three states a learner can meet'
-    );
-    assert.equal(
-      await page.getByTestId('lp-district-20').getAttribute('data-part'),
-      String(parts.length - 1),
-      'the capstone district is named on the first image and lives on the last'
-    );
-    assert.ok(
-      (await page.getByTestId('lp-lesson-P.1').getAttribute('aria-label')).includes(titleOf('P.1')),
-      'a platform announces its lesson title'
-    );
-
-    const labels = page.locator('[data-testid^="lp-lesson-"] .lp-name');
-    assert.equal(
-      await labels.count(),
-      parts[0].length,
-      'every platform on the image prints its lesson name'
-    );
-    assert.equal(await labels.first().isVisible(), true, 'the first label is on screen');
-    assert.equal(
-      await page.getByTestId('lp-lesson-P.1').getAttribute('data-district'),
-      'track-p',
-      'the first platform belongs to the Python district'
-    );
+    assert.equal(await stateOf(page, 'P.3'), 'available');
+    assert.equal(await stateOf(page, LAST), 'available');
+    assert.equal(await page.locator('[data-state="locked"]').count(), 0, 'no row is locked');
 
     const chips = page.locator('[data-testid^="lp-district-"]');
-    assert.equal(await chips.count(), 21, 'all 21 districts have a map chip');
+    assert.equal(await chips.count(), 21, 'the course map names all 21 parts');
     assert.ok(
-      (await page.getByTestId('lp-district-0').getAttribute('aria-label')).includes('0 of 16 verified')
+      (await page.getByTestId('lp-district-0').textContent()).includes('0 of 16 verified')
     );
     assert.ok(
-      (await page.getByTestId('lp-district-20').getAttribute('aria-label')).includes('0 of 1 verified')
+      (await page.getByTestId('lp-district-20').textContent()).includes('0 of 1 verified')
+    );
+    assert.ok(
+      (await page.getByTestId('lp-district-20').textContent()).includes('Jump to part 21'),
+      'the course-map link announces its jump target in its own text'
     );
     assert.equal(
-      await page.getByTestId('lp-district-20').locator('.lp-district-name').innerText(),
-      '08 lab'
+      await page.getByTestId('lp-district-20').locator('.lp-toc-name').innerText(),
+      'Capstone labs'
     );
     assert.equal(
-      await page.getByTestId('lp-district-20').locator('.lp-district-count').innerText(),
+      await page.getByTestId('lp-district-20').locator('.lp-toc-count').innerText(),
       '0/1'
     );
-    console.log(
-      `  ok ${IDS.length} platforms across ${parts.length} images, 21 district chips, three states from real progress`
+    const mapBox = await page.locator('.lp-toc').boundingBox();
+    assert.ok(mapBox && mapBox.x >= 0, 'the course map is visible on desktop');
+    await assertAccessible(page, 'desktop list');
+    console.log('  ok 97 full-title rows, 21 parts, three groups, 21 map links, three states, axe clean');
+
+    // ---- 2. The course map jumps under the sticky header, through the last part ----
+    await jumpToPart(page, 3, 'desktop jump to part 4');
+    const part3Top = await page.evaluate(() =>
+      Math.round(document.querySelector('[data-testid="lp-part-3"]').getBoundingClientRect().top)
+    );
+    assert.ok(
+      part3Top >= 40 && part3Top <= 180,
+      `a part heading lands below the sticky header, at ${part3Top} px`
+    );
+    await jumpToPart(page, 20, 'desktop jump to the last part');
+    const lastInView = await page.evaluate((id) => {
+      const row = document.querySelector(`[data-testid="lp-lesson-${id}"]`);
+      if (!row) return false;
+      const rect = row.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= window.innerHeight + 1;
+    }, LAST);
+    assert.equal(lastInView, true, 'the last lesson is fully in view after the jump');
+    console.log('  ok the course map jumps to any part, including the last');
+
+    // ---- 3. Search filters live, hides the map, clears, and names an empty result ----
+    const encoderHits = idsFor('encoder');
+    assert.ok(encoderHits.length > 0 && encoderHits.length < 97, 'fixture: encoder matches some rows');
+    assert.ok(idsFor('P.3').includes('P.3'), 'fixture: P.3 is found by its code');
+    const words = TITLES.get(IDS[1])
+      .split(/\s+/)
+      .map((word) => word.replace(/[^A-Za-z0-9]/g, ''))
+      .filter((word) => word.length >= 4)
+      .slice(0, 2)
+      .map((word) => word.toLowerCase());
+    assert.equal(words.length, 2, 'fixture: the second lesson title has two searchable words');
+    const multiQuery = words.join(' ');
+    const multiHits = idsFor(multiQuery);
+    assert.ok(multiHits.includes(IDS[1]), 'fixture: the two words find the second lesson');
+
+    const search = page.getByTestId('lp-search');
+    await search.fill('encoder');
+    await waitForResultIds(page, encoderHits);
+    await page.getByTestId('lp-results-count').waitFor({ timeout: 10000 });
+    assert.equal(await page.getByTestId('lp-list').count(), 0, 'the grouped list is replaced');
+    assert.equal(await page.locator('.lp-toc').count(), 0, 'the course map hides while searching');
+    const countText = await page.getByTestId('lp-results-count').innerText();
+    assert.ok(
+      countText.includes(String(encoderHits.length)) && countText.includes('encoder'),
+      `the result heading names the count and the query, got "${countText}"`
+    );
+    assert.ok(
+      (await page.locator(RESULT_SELECTOR).first().locator('.lp-meta').innerText()).includes(
+        NODES.get(encoderHits[0]).districtLabel
+      ),
+      'each result row names its part'
     );
 
-    // ---- 2. Preview, Start, and Back with the offset remembered ----
-    await page.getByTestId('lp-lesson-P.1').click();
-    await page.getByTestId('lp-preview-card').waitFor({ timeout: 10000 });
-    assert.equal(await page.getByTestId('lp-preview-title').innerText(), titleOf('P.1'));
+    await search.fill('P.3');
+    await waitForResultIds(page, idsFor('P.3'));
+    await search.fill(multiQuery);
+    await waitForResultIds(page, multiHits);
+
+    await search.fill('zzzz');
+    await page.getByTestId('lp-empty').waitFor({ timeout: 10000 });
+    assert.equal(await page.locator(RESULT_SELECTOR).count(), 0);
+    assert.ok(
+      (await page.getByTestId('lp-results-count').innerText()).startsWith('No lessons match'),
+      'the empty heading says nothing matched'
+    );
+    await page.getByTestId('lp-clear-search').click();
+    await waitForPath(page);
+    assert.equal(await search.inputValue(), '', 'Clear search empties the field');
+    assert.deepEqual(await rowIds(page), IDS, 'the whole list comes back');
+    assert.equal(await page.locator('.lp-toc').count(), 1, 'the course map comes back');
+
+    await search.fill('encoder');
+    await waitForResultIds(page, encoderHits);
+    await page.getByTestId('lp-search-clear').click();
+    await waitForPath(page);
+    assert.equal(await search.inputValue(), '');
     assert.equal(
-      (await page.locator('.lp-preview-kicker').innerText()).toLowerCase(),
-      'lesson 1 of 97 · python track',
-      'the preview names the lesson place in the whole path'
+      await page.evaluate(() => document.activeElement?.getAttribute('data-testid')),
+      'lp-search',
+      'clearing from the field returns focus to the search input'
     );
-    assert.equal(await page.getByTestId('lp-preview-action').isEnabled(), true);
-    assert.equal(await page.getByTestId('lp-preview-action').innerText(), 'Start lesson');
+    console.log('  ok search matches by word and code, hides the map, clears both ways, shows empty');
 
-    await page.evaluate(() => window.scrollTo(0, 140));
-    await page.waitForFunction(() => window.scrollY >= 100, undefined, { timeout: 5000 });
-    const leftAt = await page.evaluate(() => Math.round(window.scrollY));
-    await page.getByTestId('lp-preview-action').click();
+    // ---- 4. A row opens the runner on that lesson; Back restores the list at its offset ----
+    await page.evaluate(() => window.scrollTo(0, 700));
+    await waitForScrollSettled(page);
+    const visibleId = await page.evaluate(() => {
+      const row = [...document.querySelectorAll('[data-testid^="lp-lesson-"]')].find((element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.top >= 90 && rect.bottom <= window.innerHeight - 20;
+      });
+      return row ? row.getAttribute('data-testid').replace('lp-lesson-', '') : null;
+    });
+    assert.ok(visibleId, 'a lesson row is fully visible at the middle of the list');
+    const beforeClick = await page.evaluate(() => Math.round(window.scrollY));
+    await page.getByTestId(`lp-lesson-${visibleId}`).click();
     await page.getByTestId('lesson-brief').waitFor({ timeout: 30000 });
-    const lessonUrl = new URL(page.url());
-    assert.equal(lessonUrl.searchParams.get('lesson'), 'P.1', 'the address names the started lesson');
-    assert.equal(lessonUrl.searchParams.has('view'), false, 'the workbench is the bare workbench');
-    console.log('  ok Start opens the runner on the chosen lesson');
-
+    assert.equal(await page.locator('[data-testid="learning-path"]').count(), 0);
+    let url = new URL(page.url());
+    assert.equal(url.searchParams.get('lesson'), visibleId, 'the address names the clicked lesson');
+    assert.equal(url.searchParams.has('view'), false, 'the runner is the bare workbench');
+    assert.equal(
+      await page.getByTestId('tab-btn-tab-pyodide').getAttribute('aria-current'),
+      'page',
+      'the runner opens as the current tab'
+    );
     await page.goBack({ waitUntil: 'domcontentloaded' });
     await waitForPath(page);
     await page.waitForFunction(
       (expected) => Math.abs(window.scrollY - expected) <= 8,
-      leftAt,
+      beforeClick,
       { timeout: 10000 }
     );
-    assert.equal(await stateOf(page, 'P.1'), 'current', 'Back does not verify anything by itself');
-    console.log('  ok Back returns to the path at the offset it was left at');
-
-    // ---- 3. A platform past the current stop still previews, and offers its own Start ----
-    await page.getByTestId('lp-lesson-P.3').click();
-    await page.getByTestId('lp-preview-card').waitFor({ timeout: 10000 });
-    assert.equal(await stateOf(page, 'P.3'), 'available');
-    assert.equal(await page.getByTestId('lp-preview-action').isDisabled(), false);
-    assert.equal(await page.getByTestId('lp-preview-action').innerText(), 'Start lesson');
-    assert.equal(await page.getByTestId('lp-preview-action').getAttribute('data-kind'), 'start');
     assert.equal(
-      await page.getByTestId('lp-preview-prereq').count(),
-      0,
-      'an open platform names no prerequisite'
+      await stateOf(page, visibleId),
+      NODES.get(visibleId).lesson.id === 'P.1' ? 'current' : 'available',
+      'Back does not verify anything by itself'
     );
-    await page.keyboard.press('Escape');
-    await page.getByTestId('lp-preview-card').waitFor({ state: 'detached', timeout: 5000 });
-    console.log('  ok a platform past the current stop previews, offers Start, and Escape closes it');
+    console.log(`  ok row ${visibleId} opens the runner and Back restores the list at ${beforeClick} px`);
 
-    // ---- 4. The map reaches the final district, and its capstone refuses too ----
-    await jumpToDistrict(page, 20, LAST, 'desktop capstone');
-    assert.equal(
-      await page.getByTestId(`lp-lesson-${LAST}`).getAttribute('data-district'),
-      'modules:08-capstones',
-      'the last platform belongs to the capstone-lab district'
+    // Search survives Back as well: the query, the filtered rows and the offset come back together.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await waitForScrollSettled(page);
+    await page.getByTestId('lp-search').fill('encoder');
+    await waitForResultIds(page, encoderHits);
+    await page.evaluate(() => window.scrollTo(0, 240));
+    await waitForScrollSettled(page);
+    const searchY = await page.evaluate(() => Math.round(window.scrollY));
+    assert.ok(searchY > 0, 'the filtered results are long enough to scroll');
+    await page.locator(RESULT_SELECTOR).first().click();
+    await page.getByTestId('lesson-brief').waitFor({ timeout: 30000 });
+    assert.equal(new URL(page.url()).searchParams.get('lesson'), encoderHits[0]);
+    await page.goBack({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(
+      () => document.querySelector('[data-testid="lp-search"]')?.value === 'encoder',
+      undefined,
+      { timeout: 30000 }
     );
-    assert.equal(await stateOf(page, LAST), 'available');
-    assert.equal(await stateOf(page, BEFORE_LAST), 'available');
+    await waitForResultIds(page, encoderHits);
+    await page.waitForFunction(
+      (expected) => Math.abs(window.scrollY - expected) <= 8,
+      searchY,
+      { timeout: 10000 }
+    );
+    await page.getByTestId('lp-search-clear').click();
+    await waitForPath(page);
+    assert.equal(await page.getByTestId('lp-search').inputValue(), '');
+    console.log(`  ok Back from a search result restores the query, the ${encoderHits.length} results and ${searchY} px`);
+
+    // A deep row (the last lesson) opens directly too: nothing is gated.
+    await jumpToPart(page, 20, 'jump before opening the last lesson');
     await page.getByTestId(`lp-lesson-${LAST}`).click();
-    await page.getByTestId('lp-preview-card').waitFor({ timeout: 10000 });
-    assert.equal(
-      (await page.locator('.lp-preview-kicker').innerText()).toLowerCase(),
-      'lesson 97 of 97 · capstone labs',
-      'the last lesson knows it is last'
-    );
-    assert.equal(
-      await page.getByTestId('lp-preview-prereq').count(),
-      0,
-      'the capstone is open like every other stop'
-    );
-    assert.equal(await page.getByTestId('lp-preview-action').isDisabled(), false);
-    assert.equal(await page.getByTestId('lp-preview-action').innerText(), 'Start lesson');
-    await page.keyboard.press('Escape');
-    console.log('  ok the district map jumps to the final capstone, which is open like the rest');
+    await page.getByTestId('lesson-brief').waitFor({ timeout: 30000 });
+    url = new URL(page.url());
+    assert.equal(url.searchParams.get('lesson'), LAST, 'the last lesson opens from its row');
+    await page.goBack({ waitUntil: 'domcontentloaded' });
+    await waitForPath(page);
+    assert.equal(await stateOf(page, LAST), 'available');
+    assert.equal(await page.getByTestId('lp-progress').innerText(), '0 of 97 verified');
 
-    // ---- 5. The header tray's Lessons door goes to the path, not the runner ----
+    // The secondary header button opens the workbench, not a lesson.
+    await page.getByRole('button', { name: 'Open the workbench' }).click();
+    await page.getByTestId('tab-btn-tab-pyodide').waitFor({ state: 'attached', timeout: 30000 });
+    assert.equal(
+      await page.getByTestId('tab-btn-tab-pyodide').getAttribute('aria-current'),
+      'page'
+    );
+    assert.equal(await page.locator('[data-testid="learning-path"]').count(), 0);
+
+    // The header's Lessons door goes from Home to the list.
     await page.goto(`${baseUrl}?view=home`, { waitUntil: 'domcontentloaded' });
     await page.getByTestId('btn-open-lessons').waitFor({ timeout: 30000 });
     await page.getByTestId('btn-open-lessons').click();
     await waitForPath(page);
     assert.equal(new URL(page.url()).searchParams.get('view'), 'lessons');
-    console.log('  ok the header Lessons door opens the Learning Path');
+    console.log('  ok the last row opens directly, Open the workbench opens the runner, Home door returns');
+    assert.deepEqual(pageErrors, [], `the page threw: ${pageErrors.join(' | ')}`);
+    await context.close();
 
-    // ---- 6. Seeded progress moves the window and the last district's counter ----
+    // ---- 5. Seeded progress moves the current row and the part counters ----
     const seeded = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-    await seedTourSeen(seeded);
-    await seeded.addInitScript(
-      ({ key, ids }) => {
-        window.localStorage.setItem(key, JSON.stringify({ [ids[0]]: true, [ids[1]]: true }));
-      },
-      { key: VERIFIED_KEY, ids: [IDS[0], LAST] }
-    );
+    await seedVerified(seeded, [IDS[0], IDS[1], LAST]);
     const seededPage = await seeded.newPage();
     const seededErrors = [];
     seededPage.on('pageerror', (error) => seededErrors.push(error.message));
     await seededPage.goto(`${baseUrl}?view=lessons`, { waitUntil: 'domcontentloaded' });
     await waitForPath(seededPage);
-    assert.equal(await seededPage.getByTestId('lp-progress').innerText(), '2 of 97 verified');
-    assert.equal(await stateOf(seededPage, 'P.1'), 'completed');
-    assert.equal(await stateOf(seededPage, 'P.2'), 'current');
-    assert.equal(await stateOf(seededPage, 'P.2.5'), 'available');
-    assert.equal(await stateOf(seededPage, 'P.3'), 'available');
-    // The capstone lives on the last image; the rail names every district, so this is one click.
-    await jumpToDistrict(seededPage, 20, LAST, 'seeded capstone');
-    assert.equal(await stateOf(seededPage, LAST), 'completed', 'progress reaches the final phase');
+    assert.equal(await seededPage.getByTestId('lp-progress').innerText(), '3 of 97 verified');
+    assert.equal(await seededPage.locator('.lp-facts').innerText().then((text) => /\b3\b/.test(text)), true);
+    assert.equal(await stateOf(seededPage, IDS[0]), 'completed');
+    assert.equal(await stateOf(seededPage, IDS[1]), 'completed');
+    assert.equal(await stateOf(seededPage, IDS[2]), 'current', 'the first unverified lesson is current');
+    assert.equal(await stateOf(seededPage, IDS[3]), 'available');
+    assert.equal(await stateOf(seededPage, LAST), 'completed', 'progress reaches the capstone');
+    assert.equal(
+      await seededPage.getByTestId(`lp-lesson-${IDS[0]}`).locator('.lp-go').innerText(),
+      'Review'
+    );
+    assert.equal(
+      await seededPage.getByTestId(`lp-lesson-${IDS[2]}`).locator('.lp-go').innerText(),
+      'Start'
+    );
+    assert.equal(
+      await seededPage.getByTestId('lp-part-count-0').innerText(),
+      '2 of 16 verified'
+    );
     assert.ok(
-      (await seededPage.getByTestId('lp-district-20').getAttribute('aria-label')).includes(
+      (await seededPage.getByTestId('lp-district-0').textContent()).includes('2 of 16 verified')
+    );
+    assert.ok(
+      (await seededPage.getByTestId('lp-district-20').textContent()).includes(
         '1 of 1 verified'
       ),
-      'the last district counts its own verified lesson'
+      'the capstone part counts its verified lesson'
     );
-    await jumpToDistrict(seededPage, 0, 'P.1', 'seeded first lesson');
-    await seededPage.getByTestId('lp-lesson-P.1').click();
-    await seededPage.getByTestId('lp-preview-card').waitFor({ timeout: 10000 });
-    assert.equal(    await seededPage.getByTestId('lp-preview-action').innerText(), 'Review lesson');
-    await seededPage.keyboard.press('Escape');
-    await jumpToDistrict(seededPage, 20, LAST, 'seeded capstone review');
-    await seededPage.getByTestId(`lp-lesson-${LAST}`).click();
-    await seededPage.getByTestId('lp-preview-card').waitFor({ timeout: 10000 });
-    assert.equal(await seededPage.getByTestId('lp-preview-title').innerText(), titleOf(LAST));
     assert.equal(
-      (await seededPage.getByTestId('lp-preview-tier').innerText()).toLowerCase(),
-      'tier 3',
-      'the completed capstone progress also reads its module tier'
+      await seededPage.getByTestId('lp-district-20').locator('.lp-toc-count').innerText(),
+      '1/1'
     );
-    await seededPage.keyboard.press('Escape');
-    console.log('  ok seeded progress moves Current mid-curriculum and marks the last district done');
-
-    assert.deepEqual(pageErrors, [], `the page threw: ${pageErrors.join(' | ')}`);
-    assert.deepEqual(seededErrors, [], `the seeded page threw: ${seededErrors.join(' | ')}`);
+    assert.equal(
+      await seededPage.getByTestId('lp-district-20').getAttribute('data-done'),
+      'true'
+    );
+    assert.equal(
+      await seededPage.getByTestId('lp-district-0').getAttribute('data-done'),
+      'false'
+    );
+    assert.equal(await seededPage.getByTestId('lp-continue').innerText(), 'Start lesson');
+    await seededPage.getByTestId('lp-continue').click();
+    await seededPage.getByTestId('lesson-brief').waitFor({ timeout: 30000 });
+    assert.equal(
+      new URL(seededPage.url()).searchParams.get('lesson'),
+      IDS[2],
+      'the header button opens the current lesson'
+    );
+    console.log('  ok seeded progress: completed rows, current row, part counters, header button');
     await seeded.close();
-    await context.close();
 
-    // ---- 7. A phone sees the same city, uses the same map, and gets the sheet ----
+    // ---- 6. Continue: the last opened lesson is the current one ----
+    const resumed = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await seedTourSeen(resumed);
+    await resumed.addInitScript(
+      ({ lessonKey, last }) => {
+        window.localStorage.setItem(lessonKey, last);
+      },
+      { lessonKey: LAST_LESSON_KEY, last: IDS[0] }
+    );
+    const resumedPage = await resumed.newPage();
+    await resumedPage.goto(`${baseUrl}?view=lessons`, { waitUntil: 'domcontentloaded' });
+    await waitForPath(resumedPage);
+    assert.equal(await stateOf(resumedPage, IDS[0]), 'current');
+    assert.equal(await resumedPage.getByTestId('lp-continue').innerText(), 'Continue lesson');
+    assert.equal(
+      await resumedPage.getByTestId(`lp-lesson-${IDS[0]}`).locator('.lp-go').innerText(),
+      'Continue'
+    );
+    assert.equal(
+      await resumedPage.getByTestId(`lp-lesson-${IDS[1]}`).locator('.lp-go').innerText(),
+      'Start',
+      'Continue belongs to the current row only'
+    );
+    await resumed.close();
+
+    // ---- 7. All verified: no current row, the header says the course is complete ----
+    const complete = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await seedVerified(complete, IDS);
+    const completePage = await complete.newPage();
+    await completePage.goto(`${baseUrl}?view=lessons`, { waitUntil: 'domcontentloaded' });
+    await waitForPath(completePage);
+    assert.equal(await completePage.getByTestId('lp-progress').innerText(), '97 of 97 verified');
+    assert.equal(await completePage.getByTestId('lp-continue').count(), 0, 'no lesson is "up next"');
+    const completeText = await completePage.getByTestId('lp-all-verified').innerText();
+    assert.ok(
+      completeText.includes('All 97 lessons verified'),
+      `the header says the course is complete, got "${completeText}"`
+    );
+    assert.equal(await completePage.locator('.lp-row[data-state="current"]').count(), 0);
+    assert.equal(await completePage.locator('.lp-row[data-state="available"]').count(), 0);
+    assert.equal(await completePage.locator('.lp-row[data-state="completed"]').count(), 97);
+    assert.equal(await completePage.locator('.lp-toc-link[data-done="false"]').count(), 0);
+    assert.equal(await completePage.locator('.lp-rows').first().getByRole('button').first().locator('.lp-go').innerText(), 'Review');
+    console.log('  ok Continue on the last opened lesson and the all-verified state');
+    await complete.close();
+
+    // ---- 8. A phone: same rows, collapsible map, no sideways scroll, 44 px targets ----
     const phone = await browser.newContext({
       viewport: { width: 390, height: 844 },
       isMobile: true,
@@ -386,207 +584,158 @@ async function main() {
     phonePage.on('pageerror', (error) => phoneErrors.push(error.message));
     await phonePage.goto(`${baseUrl}?view=lessons`, { waitUntil: 'domcontentloaded' });
     await waitForPath(phonePage);
-    const phoneParts = await everyPart(phonePage, baseUrl);
-    const phoneJoined = phoneParts.flat();
-    assert.equal(new Set(phoneJoined).size, IDS.length, 'the phone draws no lesson twice');
-    assert.deepEqual(
-      [...phoneJoined].sort((a, b) => IDS.indexOf(a) - IDS.indexOf(b)),
-      IDS,
-      'a phone gets the complete curriculum too, every stop once'
-    );
-    assert.equal(phoneParts[0][0], IDS[0], 'the phone opens on the first lesson');
+    assert.deepEqual(await rowIds(phonePage), IDS, 'a phone gets all 97 rows in order');
     assert.equal(
       await phonePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
       true,
-      'the path has no horizontal scroll on a phone'
+      'the list has no horizontal scroll on a phone'
+    );
+    const toggle = phonePage.getByTestId('lp-toc-toggle');
+    assert.equal(await toggle.isVisible(), true, 'the course map toggle is visible on a phone');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await phonePage.locator('.lp-toc-body').isVisible(), false, 'the map starts folded');
+    const narrowMap = await phonePage.evaluate(() => {
+      const toc = document.querySelector('.lp-toc');
+      const style = toc ? getComputedStyle(toc) : null;
+      return style ? style.position : null;
+    });
+    assert.equal(narrowMap, 'static', 'the folded course map is not sticky on a phone');
+    await assertAccessible(phonePage, 'phone list');
+
+    // The phone search keeps a 44 px clear target.
+    await phonePage.getByTestId('lp-search').fill('encoder');
+    await waitForResultIds(phonePage, encoderHits);
+    const clearBox = await phonePage.getByTestId('lp-search-clear').boundingBox();
+    assert.ok(
+      clearBox && clearBox.width >= 44 && clearBox.height >= 44,
+      `the in-field clear button is ${clearBox?.width}x${clearBox?.height} px on a phone, not 44 px`
+    );
+    await phonePage.getByTestId('lp-search-clear').click();
+    await waitForPath(phonePage);
+
+    await toggle.click();
+    await phonePage.locator('.lp-toc-body').waitFor({ state: 'visible', timeout: 5000 });
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await phonePage.locator('[data-testid^="lp-district-"]').count(), 21);
+    const mapLinkHeights = await phonePage.evaluate(() =>
+      [...document.querySelectorAll('.lp-toc-link')].map((link) =>
+        Math.round(link.getBoundingClientRect().height)
+      )
+    );
+    assert.equal(mapLinkHeights.length, 21);
+    assert.ok(
+      mapLinkHeights.every((height) => height >= 44),
+      `phone course-map links are ${Math.min(...mapLinkHeights)} px tall, not 44 px`
+    );
+    await jumpToPart(phonePage, 20, 'phone jump to the last part');
+    assert.equal(await phonePage.locator('.lp-toc-body').isVisible(), false, 'jumping folds the map');
+    assert.equal(
+      await phonePage.evaluate((id) => {
+        const row = document.querySelector(`[data-testid="lp-lesson-${id}"]`);
+        if (!row) return false;
+        const rect = row.getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= window.innerHeight + 1;
+      }, LAST),
+      true,
+      'the last lesson is in view after a phone jump'
     );
 
-    // A phone is not one width. The trail is built against the screen at a fixed camera, so every
-    // size gets the same plaques on a full-bleed city instead of the 390 px capture's slice of it:
-    // the original 320 px SE, a 360 px Android, and the 414/430 px large phones.
+    const targets = await phonePage.evaluate(() => {
+      const boxes = (selector) =>
+        [...document.querySelectorAll(selector)].map((element) => {
+          const rect = element.getBoundingClientRect();
+          return { h: rect.height, l: rect.left, r: rect.right };
+        });
+      return {
+        rows: boxes('[data-testid^="lp-lesson-"]'),
+        primary: boxes('.lp-primary'),
+        secondary: boxes('.lp-secondary'),
+      };
+    });
+    assert.ok(targets.rows.every((box) => box.h >= 44), 'every lesson row is at least 44 px tall');
+    assert.ok(
+      targets.rows.every((box) => box.l >= -1 && box.r <= 391),
+      'every row stays inside the 390 px screen'
+    );
+    assert.ok(targets.primary.every((box) => box.h >= 44), 'the primary button is at least 44 px');
+    assert.ok(targets.secondary.every((box) => box.h >= 44), 'the secondary button is at least 44 px');
+
     for (const width of [320, 360, 414, 430]) {
       await phonePage.setViewportSize({ width, height: 740 });
       await phonePage.waitForFunction(
-        (expected) => {
-          const world = document.querySelector('[data-testid="lp-world"]');
-          return Boolean(world) && Math.abs(world.getBoundingClientRect().width - expected) <= 1.5;
-        },
+        (expected) => Math.abs(window.innerWidth - expected) <= 1,
         width,
         { timeout: 10000 }
       );
       const fit = await phonePage.evaluate(() => {
-        const world = document.querySelector('[data-testid="lp-world"]').getBoundingClientRect();
-        const plates = [...document.querySelectorAll('.lp-label')].map((label) =>
-          label.getBoundingClientRect()
-        );
+        const selectors = [
+          '.lp-title',
+          '.lp-sub',
+          '.lp-facts',
+          '.lp-next',
+          '.lp-search-box',
+          '.lp-toc-toggle',
+          '.lp-group-head h2',
+          '.lp-part-head',
+          '.lp-row',
+          '.lp-name',
+          '.lp-go',
+          '.lp-primary',
+          '.lp-secondary',
+        ];
+        const outside = [];
+        for (const selector of selectors) {
+          for (const element of document.querySelectorAll(selector)) {
+            const rect = element.getBoundingClientRect();
+            if (rect.width > 0 && (rect.left < -1 || rect.right > window.innerWidth + 1)) {
+              outside.push(`${selector}(${Math.round(rect.left)}..${Math.round(rect.right)})`);
+              if (outside.length >= 5) break;
+            }
+          }
+        }
+        const clippedNames = [...document.querySelectorAll('.lp-name')].filter(
+          (element) => element.scrollWidth > element.clientWidth + 1
+        ).length;
         return {
-          left: Math.round(world.left),
-          right: Math.round(world.right),
           inner: window.innerWidth,
-          scroll: document.documentElement.scrollWidth,
-          outside: plates.filter((plate) => plate.left < -1 || plate.right > window.innerWidth + 1)
-            .length,
+          scrollWidth: document.documentElement.scrollWidth,
+          outside,
+          clippedNames,
         };
       });
       assert.ok(
-        fit.left >= -1 && fit.right <= fit.inner + 1,
-        `at ${width} px the map is ${fit.left}..${fit.right}, not the ${fit.inner} px frame`
+        fit.scrollWidth <= fit.inner + 1,
+        `at ${width} px the page scrolls sideways (${fit.scrollWidth} > ${fit.inner})`
       );
-      assert.ok(
-        fit.scroll <= fit.inner + 1,
-        `at ${width} px the page scrolls sideways (${fit.scroll} > ${fit.inner})`
-      );
-      assert.equal(fit.outside, 0, `at ${width} px ${fit.outside} name plates leave the frame`);
-    }
-    // Landscape is a phone too. The same map, plaques and plates, but the frame is the screen and
-    // the trail scrolls inside the map instead of the document: no page scroll in either
-    // direction, nothing clipped by the frame, and the controls still in one row. 844x390 and
-    // 932x430 are the two iPhone landscape sizes; 740x360 is the tightest case.
-    for (const { width, height } of [
-      { width: 844, height: 390 },
-      { width: 932, height: 430 },
-      { width: 740, height: 360 },
-    ]) {
-      await phonePage.setViewportSize({ width, height });
-      await phonePage.waitForFunction(
-        ({ w, h }) => {
-          const map = document.querySelector('[data-testid="lp-map-viewport"]');
-          if (!map) return false;
-          const box = map.getBoundingClientRect();
-          return Math.abs(box.width - w) <= 1.5 && box.height >= h - 165;
-        },
-        { w: width, h: height },
-        { timeout: 10000 }
-      );
-      const wide = await phonePage.evaluate(() => {
-        const map = document.querySelector('[data-testid="lp-map-viewport"]');
-        const box = map.getBoundingClientRect();
-        const world = document.querySelector('[data-testid="lp-world"]').getBoundingClientRect();
-        const plates = [...document.querySelectorAll('.lp-label')].map((label) =>
-          label.getBoundingClientRect()
-        );
-        const markers = [...document.querySelectorAll('.lp-node .lp-marker')].map((marker) =>
-          marker.getBoundingClientRect()
-        );
-        const first = document.querySelector('.lp-node').getBoundingClientRect();
-        const bar = document.querySelector('.lp-map-bar').getBoundingClientRect();
-        return {
-          frameLeft: Math.round(box.left),
-          frameRight: Math.round(box.right),
-          frameHeight: Math.round(box.height),
-          world: Math.round(world.width),
-          inner: window.innerWidth,
-          innerH: window.innerHeight,
-          scrollW: document.documentElement.scrollWidth,
-          scrollH: document.documentElement.scrollHeight,
-          scrollTop: map.scrollTop,
-          scrollable: map.scrollHeight > map.clientHeight + 8,
-          barRight: Math.round(bar.right),
-          barHeight: Math.round(bar.height),
-          platesOut: plates.filter((plate) => plate.left < -1 || plate.right > window.innerWidth + 1)
-            .length,
-          markersOut: markers.filter(
-            (marker) => marker.left < -1 || marker.right > window.innerWidth + 1
-          ).length,
-          firstInside: first.top >= box.top - 1 && first.bottom <= box.bottom + 1,
-          pageFooters: [...document.querySelectorAll('footer:not(.lp-foot)')].filter(
-            (footer) => getComputedStyle(footer).display !== 'none'
-          ).length,
-        };
-      });
-      const at = `${width}x${height}`;
-      assert.ok(
-        wide.frameLeft >= -1 && wide.frameRight <= wide.inner + 1,
-        `at ${at} the map frame is ${wide.frameLeft}..${wide.frameRight}, not the ${wide.inner} px screen`
-      );
-      assert.ok(
-        wide.frameHeight >= wide.innerH - 165,
-        `at ${at} the map is only ${wide.frameHeight} px of ${wide.innerH}`
-      );
-      assert.ok(
-        Math.abs(wide.world - wide.inner) <= 1.5,
-        `at ${at} the map world is ${wide.world} px, not the ${wide.inner} px frame`
-      );
-      assert.ok(
-        wide.scrollW <= wide.inner + 1 && wide.scrollH <= wide.innerH + 1,
-        `at ${at} the page scrolls (${wide.scrollW}x${wide.scrollH} > ${wide.inner}x${wide.innerH})`
-      );
-      assert.equal(wide.scrollTop, 0, `at ${at} the map does not open at the top of the trail`);
-      assert.ok(wide.scrollable, `at ${at} the trail does not scroll inside the map`);
-      assert.equal(wide.platesOut, 0, `at ${at} ${wide.platesOut} name plates leave the frame`);
-      assert.equal(wide.markersOut, 0, `at ${at} ${wide.markersOut} plaques leave the frame`);
-      assert.ok(wide.firstInside, `at ${at} the first stop is clipped by the frame`);
-      assert.ok(
-        wide.barRight <= wide.inner + 1 && wide.barHeight <= 56,
-        `at ${at} the map controls spill out of the frame (${wide.barRight} px, ${wide.barHeight} px tall)`
-      );
-      assert.equal(wide.pageFooters, 0, `at ${at} the page footer takes the bottom of the frame`);
-
-      // The trail is what moves: scrolling the map leaves the document where it was, scrolled
-      // nowhere, so a short screen can travel the whole path without the page sliding under it.
-      await phonePage.evaluate(() => {
-        document.querySelector('[data-testid="lp-map-viewport"]').scrollTop = 700;
-      });
-      await phonePage.waitForTimeout(400);
-      const moved = await phonePage.evaluate(() => ({
-        scrollTop: Math.round(document.querySelector('[data-testid="lp-map-viewport"]').scrollTop),
-        pageY: Math.round(window.scrollY),
-        scrollH: document.documentElement.scrollHeight,
-        innerH: window.innerHeight,
-      }));
-      assert.ok(moved.scrollTop > 100, `at ${at} the map did not scroll (${moved.scrollTop})`);
-      assert.equal(moved.pageY, 0, `at ${at} scrolling the map moved the page too`);
-      assert.ok(
-        moved.scrollH <= moved.innerH + 1,
-        `at ${at} scrolling the map grew the page to ${moved.scrollH}`
-      );
-      await phonePage.evaluate(() => {
-        document.querySelector('[data-testid="lp-map-viewport"]').scrollTop = 0;
-      });
+      assert.deepEqual(fit.outside, [], `at ${width} px page content leaves the frame`);
+      assert.equal(fit.clippedNames, 0, `at ${width} px a lesson name is clipped horizontally`);
     }
 
     await phonePage.setViewportSize({ width: 390, height: 844 });
-    await phonePage.waitForFunction(
-      () => {
-        const world = document.querySelector('[data-testid="lp-world"]');
-        return Boolean(world) && Math.abs(world.getBoundingClientRect().width - window.innerWidth) <= 1.5;
-      },
-      undefined,
-      { timeout: 10000 }
-    );
-    await jumpToDistrict(phonePage, 20, LAST, 'phone capstone');
-    assert.equal(await phonePage.getByTestId(`lp-lesson-${LAST}`).isVisible(), true);
-    await phonePage.getByTestId(`lp-lesson-${LAST}`).click();
-    await phonePage.getByTestId('lp-preview-sheet').waitFor({ timeout: 10000 });
-    assert.equal(await phonePage.getByTestId('lp-preview-action').isDisabled(), false);
-    assert.equal(
-      await phonePage.getByTestId('lp-preview-action').getAttribute('data-kind'),
-      'start',
-      'a phone offers Start on the capstone too'
-    );
-    await phonePage.getByTestId('lp-preview-sheet-close').click();
-    await phonePage.getByTestId('lp-preview-sheet').waitFor({ state: 'detached', timeout: 5000 });
-
-    await jumpToDistrict(phonePage, 0, 'P.1', 'phone first lesson');
+    await phonePage.waitForFunction(() => Math.abs(window.innerWidth - 390) <= 1, undefined, {
+      timeout: 10000,
+    });
+    await phonePage.evaluate(() => window.scrollTo(0, 0));
+    await waitForScrollSettled(phonePage);
     await phonePage.getByTestId('lp-lesson-P.1').click();
-    await phonePage.getByTestId('lp-preview-sheet').waitFor({ timeout: 10000 });
-    await phonePage.getByTestId('lp-preview-action').click();
-    // A phone's runner opens on its own surface switch; the lesson brief is one of those surfaces,
-    // not a promise that it is the first one on a 390 px screen. The tab and the address are the
-    // stable proof that Start landed on the lesson.
+    // A phone's runner opens on its own surface switch; the lesson brief is one of those surfaces.
+    // The tab and the address are the stable proof that the row landed on its lesson.
     await phonePage.getByTestId('tab-btn-tab-pyodide').waitFor({ state: 'attached', timeout: 30000 });
     assert.equal(
       await phonePage.getByTestId('tab-btn-tab-pyodide').getAttribute('aria-current'),
       'page',
-      'Start must leave the runner as the open tab, even where the rail is the phone picker\'s job'
+      'the runner must be the open tab'
     );
-    assert.equal(await phonePage.getByTestId('learning-path').count(), 0);
+    assert.equal(await phonePage.locator('[data-testid="learning-path"]').count(), 0);
     assert.equal(new URL(phonePage.url()).searchParams.get('lesson'), 'P.1');
     assert.deepEqual(phoneErrors, [], `the phone page threw: ${phoneErrors.join(' | ')}`);
     await phone.close();
 
-    console.log('[PASS] Learning Path: all 97 lessons in order, 21 district chips, map jump to the ' +
-      'capstone, three states, preview/Start/Back, no gates, and phone parity');
+    assert.deepEqual(seededErrors, [], `the seeded page threw: ${seededErrors.join(' | ')}`);
+    console.log(
+      '[PASS] Lessons: 97 rows in 21 parts, course map jumps, search and clear, row-to-runner with ' +
+        'Back scroll restore, progress states, all-verified, phone layout at 320-430 px, axe clean'
+    );
   } finally {
     await browser.close();
     if (ownServer) await ownServer.viteServer.close();
@@ -594,6 +743,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error('[FAIL] Learning Path checks failed:', error.message);
+  console.error('[FAIL] Lessons page checks failed:', error.message);
   process.exit(1);
 });

@@ -2,7 +2,7 @@
 
 All structural changes, lesson splits, curriculum reorderings, angle-convention standardizations, and automated verification additions are logged below.
 
-**Release identity: `4.24.2`.** `package.json` is the one place the number lives; the workbench's footer
+**Release identity: `4.25.0`.** `package.json` is the one place the number lives; the workbench's footer
 prints it (through the define `vite.config.ts` injects), and `npm run test:smoke` and
 `npm run test:e2e:pages` pin the footer to the file. Entries below keep the run numbers they shipped
 with; they are a record, not a second version.
@@ -13,6 +13,41 @@ flowchart LR
     S0 --> B1["Pass 1 Tier 1 (23 Files: 00.1–08.1 across Tracks 00–08)"]
     B1 --> QA["Automated CI: verify_repo + validate_modules + lint_lessons + lint_modules + check_term_order + clean_tex + audit_math + test_exercises + run_all_labs + smoke & browser E2E (dev server and built Pages bundle)"]
 ```
+
+---
+
+## [2026-12-16] — Learning Path becomes a plain course list
+
+`?view=lessons` is now a course list with a route rail, search and a sticky course map. **Removed:**
+the city map, its nine background photos (`app/public/learning-path/`), the painted-art modules
+(`CityScenery`, `LandmarkRenderer`, `Landmarks`, `LessonNode`, `LessonPreview`, `PathBackdrop`,
+`cloudSeaArt`, `islandScene`, `landmarkArt`, `padArt`, `paintedPlate`), the old 7,787-line
+`learningPath.css`, the map helpers (`learningPathIslands`, `learningPathLayout`,
+`learningPathRegions`), the `three` and `@types/three` packages, the `vendor-three` chunk rule,
+`?part=` paging and the plate-scoring scripts. **Kept:** the same route, header Lessons door,
+97-lesson registry, 21 parts, `startLessonFromPath` and Back scroll memory. States are now
+Verified, Current lesson and Open — every row is open, with no preview sheet. Release 4.25.0.
+
+- Rewrote `app/src/learningPath.ts` (groups, parts, actions, `filterPathLessons`) and
+  `app/src/components/learningPath/LearningPathPage.tsx` + `learningPath.css` (1,026 lines,
+  app tokens only; title, counts, progress card, Up next button, search, sticky course map,
+  three-group list with a route rail, per-row state and action).
+- Back from a lesson returns to a search as well: the session record now keeps the query beside
+  the scroll offset, so the filtered list, its results and its offset come back. Row focus rings
+  are drawn inside the clipped list, a course-map jump moves focus to the target part heading,
+  and phone rows, header buttons, map links and the clear button are 44 px targets.
+- Rewrote `scripts/test_learning_path.mjs` (13 checks) and `scripts/e2e_learning_path.mjs`; updated
+  `scripts/e2e_micro.mjs` to click `lp-lesson-P.1` directly.
+- Updated `docs/PLAN-learning-path.md` and `docs/README.md`; lowered every bundle ceiling in
+  `docs/weight-budget.json` after measuring: local js 1,279,084 B / total 4,047,303 B / css
+  40,555 B, signed-in js 1,338,678 B / total 4,106,898 B (the Lessons chunk is 4.6 kB gzipped).
+- Merged `main` after the redesign: kept main's link-sweep history data, the service worker's
+  network-first branch and the Chromium cache lookup, and dropped the old-map admin editor from
+  #94 (`LearningPathDevOverlay`, `learningPathDev`, `learningPathLocal`, `learningPathRoute`,
+  `learningPathShipped`, `trackPlates`, `paintedPlate`, `learningPathIslands`, `layout.json`,
+  the four track plates, its test harness and its browser suite) because the map it edits is gone.
+- Bumped the brand version to 4.25.0 and re-recorded the `tab-links` surface snapshot for main's
+  refreshed link-sweep data.
 
 ---
 

@@ -1,91 +1,77 @@
 /**
- * The Learning Path's data model (`app/src/learningPath.ts`).
+ * The Lessons page's data model (`app/src/learningPath.ts`).
  *
- * Pure functions over the real curriculum and the real progress maps, so the page draws exactly what
- * the runner already grades and nothing else. There is no prototype slice, no phase filter and no
- * second curriculum: the path is the generated `PYTHON_LESSONS` registry, in its order, all 97 rows
- * of it. A row added to the registry appears here on the next build with no page change.
+ * Pure functions over the real curriculum and the real progress maps, so the page lists exactly
+ * what the runner already grades and nothing else. There is no prototype slice, no phase filter
+ * and no second curriculum: the path is the generated `PYTHON_LESSONS` registry, in its order, all
+ * 97 rows of it. A row added to the registry appears here on the next build with no page change.
  *
- * The registry carries a `track`, not a "phase". The world's **districts** are contiguous runs of
- * that track, and the 50 module exercises are split by the subject embedded in their id
+ * The registry carries a `track`, not a "phase". The page's **parts** are contiguous runs of that
+ * track, and the 50 module exercises are split by the subject embedded in their id
  * (`EX.00-foundations.T1.00a` belongs to the foundations labs, not to a generic "modules" pile).
- * That gives the path the curriculum's own divisions — Python, the math on-ramp, Stage 0, tracks
- * 00–08 and a lab district per track — and a new track becomes a new district automatically.
+ * That gives 21 parts over three display groups: Start here, Core lessons and Practice labs.
  *
- * States, with the approved one-step rule:
+ * States, with no gating:
  *
  * - **completed** — the lesson is verified in this browser (or the account) already.
- * - **current** — the first unverified lesson in the path: the one "Continue" belongs to.
- * - **available** — the lesson immediately after the current one. A learner can step one ahead;
- *   that is what keeps the next platform from looking shut.
- * - **locked** — every later unverified lesson. Locked is preview-only: the platform opens its
- *   card and names the missing prerequisite, and the action is refused. A deep link still opens the
- *   lesson, because the runner's own navigation is not the path's to take away.
+ * - **current** — the first unverified lesson in the path.
+ * - **available** — every other lesson. Any row opens its lesson directly.
  *
  * There is no authored prerequisite graph in this repository (see `docs/PLAN-learning-path.md`):
- * the path's prerequisite is the curriculum row before it, which is the only order the data carries.
+ * the path's order is the curriculum's own, and nothing here invents a lock, a duration, XP or a
+ * star.
  */
 
 import { PYTHON_LESSONS, type PythonLessonItem } from './data/pythonLessonsData.ts';
-import {
-  moduleSubjectOf,
-  regionForLesson,
-  regionForTrack,
-  subjectTrackOf,
-  type PathRegionId,
-} from './learningPathRegions.ts';
 
-export type PathState = 'completed' | 'current' | 'available' | 'locked';
+export type PathState = 'completed' | 'current' | 'available';
 
-export type LandmarkKey =
-  | 'storage-tower'
-  | 'operator-tower'
-  | 'blueprint-tower'
-  | 'branch-arch'
-  | 'library-ring'
-  | 'robot-factory'
-  | 'data-vault'
-  | 'circuit-yard'
-  | 'power-station'
-  | 'sensor-rig'
-  | 'assembly-gantry'
-  | 'control-observatory'
-  | 'autonomy-dome'
-  | 'capstone-spire'
-  | 'model-arch'
-  | 'region-tower';
+export type PathGroupId = 'start' | 'core' | 'labs';
+
+export interface PathGroup {
+  id: PathGroupId;
+  label: string;
+  note: string;
+}
+
+/** The three headings the list is read under, in display order. */
+export const PATH_GROUPS: readonly PathGroup[] = [
+  { id: 'start', label: 'Start here', note: 'Python, maths and circuits from zero.' },
+  {
+    id: 'core',
+    label: 'Core lessons',
+    note: 'Modelling, power, mechanics, sensors, control and the capstone.',
+  },
+  { id: 'labs', label: 'Practice labs', note: 'Graded exercises tied to each subject.' },
+];
 
 export interface PathAction {
-  kind: 'review' | 'continue' | 'start' | 'locked';
+  kind: 'review' | 'continue' | 'start';
+  /** Spoken and header-button wording: "Review lesson", "Continue lesson", "Start lesson". */
   label: string;
+  /** The short word on the row itself: "Review", "Continue", "Start". */
+  short: string;
 }
 
 export interface PathNode {
   lesson: PythonLessonItem;
-  /** 1-based position in the whole path, printed on the label. */
+  /** 1-based position in the whole path. */
   index: number;
-  /** 0-based position inside this node's district. */
-  indexInDistrict: number;
-  /** The district's stable key (`track-p`, `modules:00-foundations`, …). */
+  /** The part's stable key (`track-p`, `modules:00-foundations`, …). */
   district: string;
   districtLabel: string;
   districtShort: string;
   /** Module exercises carry their authored tier; route lessons do not claim one. */
   tier: number | null;
-  region: PathRegionId;
-  landmark: LandmarkKey;
+  group: PathGroupId;
   state: PathState;
   action: PathAction;
-  /** The lesson whose verification opens this one, named only when it is locked. */
-  prerequisite: string | null;
 }
 
 export interface PathDistrict {
   key: string;
   label: string;
-  short: string;
-  region: PathRegionId;
-  tier: number | null;
+  group: PathGroupId;
   /** 0-based node indices, inclusive. */
   first: number;
   last: number;
@@ -99,8 +85,6 @@ export interface PathInput {
   verified: Record<string, boolean>;
   /** The lesson the learner last opened, for Continue versus Start. */
   lastLessonId?: string | null;
-  /** An explicit slice, in order. Defaults to the whole registry. */
-  lessonIds?: readonly string[];
   /** The registry to read. Injected so the unit suite can name its own rows. */
   lessons?: readonly PythonLessonItem[];
 }
@@ -109,8 +93,7 @@ interface DistrictMeta {
   key: string;
   label: string;
   short: string;
-  region: PathRegionId;
-  tier: number | null;
+  group: PathGroupId;
 }
 
 /** The names the page prints for each registry track. */
@@ -130,7 +113,7 @@ const TRACK_META: Record<string, { label: string; short: string }> = {
   modules: { label: 'Module labs', short: 'Labs' },
 };
 
-/** The module districts, named by the subject embedded in the exercise id. */
+/** The module parts, named by the subject embedded in the exercise id. */
 const MODULE_META: Record<string, { label: string; short: string }> = {
   '00-foundations': { label: 'Foundations labs', short: '00 lab' },
   '01-electronics': { label: 'Electronics labs', short: '01 lab' },
@@ -148,7 +131,7 @@ function humanize(slug: string): string {
   return words ? words.replace(/\b\w/g, (letter) => letter.toUpperCase()) : 'Module';
 }
 
-/** A track the table has not met yet still gets a readable district, not a blank one. */
+/** A track the table has not met yet still gets a readable part, not a blank one. */
 function trackMeta(track: string): { label: string; short: string } {
   const known = TRACK_META[track];
   if (known) return known;
@@ -164,6 +147,12 @@ function moduleMeta(slug: string): { label: string; short: string } {
   return { label: `${name} labs`, short: `${name} lab` };
 }
 
+/** The module subject in an exercise id (`EX.00-foundations.T1.00a` → `00-foundations`). */
+export function moduleSubjectOf(id: string): string | null {
+  const match = /^EX\.([^.]+)\./.exec(String(id ?? ''));
+  return match ? match[1] : null;
+}
+
 /** The tier an exercise id carries (`EX.00-foundations.T2.00c`), or null for prose lessons. */
 export function tierOf(lesson: Pick<PythonLessonItem, 'id' | 'track'>): number | null {
   if (lesson.track !== 'modules') return null;
@@ -171,163 +160,79 @@ export function tierOf(lesson: Pick<PythonLessonItem, 'id' | 'track'>): number |
   return match ? Number(match[1]) : null;
 }
 
+/**
+ * The short code a row prints: the last two segments of a module exercise (`T1.00a`), so the long
+ * `EX.00-foundations.T1.00a` never has to wrap beside the title. Every other lesson keeps its id.
+ */
+export function shortLessonId(lesson: Pick<PythonLessonItem, 'id' | 'track'>): string {
+  if (lesson.track !== 'modules') return lesson.id;
+  const parts = lesson.id.split('.');
+  return parts.length > 2 ? parts.slice(-2).join('.') : lesson.id;
+}
+
+function trackGroup(track: string): PathGroupId {
+  return track === 'track-p' || track === 'ramp' || track === 'stage-0' ? 'start' : 'core';
+}
+
 function districtOf(lesson: PythonLessonItem): DistrictMeta {
   if (lesson.track === 'modules') {
     const slug = moduleSubjectOf(lesson.id) ?? 'modules';
-    return {
-      key: `modules:${slug}`,
-      ...moduleMeta(slug),
-      region: regionForTrack(subjectTrackOf(slug)),
-      tier: tierOf(lesson),
-    };
+    return { key: `modules:${slug}`, ...moduleMeta(slug), group: 'labs' };
   }
-  return {
-    key: lesson.track,
-    ...trackMeta(lesson.track),
-    region: regionForTrack(lesson.track),
-    tier: null,
-  };
+  return { key: lesson.track, ...trackMeta(lesson.track), group: trackGroup(lesson.track) };
 }
 
 /**
- * The landmarks a region may raise. A lesson's title picks one inside its region's pool, and a
- * district's position seeds the fallback, so every district has more than one silhouette and no
- * lesson ever gets a blank platform.
- */
-export const LANDMARK_POOLS: Record<PathRegionId, readonly LandmarkKey[]> = {
-  programming: [
-    'storage-tower',
-    'operator-tower',
-    'blueprint-tower',
-    'branch-arch',
-    'library-ring',
-    'robot-factory',
-    'data-vault',
-  ],
-  electronics: ['circuit-yard', 'power-station', 'sensor-rig'],
-  robotics: ['assembly-gantry', 'robot-factory', 'autonomy-dome', 'capstone-spire', 'sensor-rig'],
-  cad: ['model-arch', 'assembly-gantry', 'region-tower'],
-  mathematics: ['control-observatory', 'operator-tower', 'region-tower'],
-};
-
-/** The per-lesson landmark, so a new lesson needs a mapping, not a layout edit. */
-const LANDMARK_BY_ID: Record<string, LandmarkKey> = {
-  'P.1': 'storage-tower',
-  'P.2': 'operator-tower',
-  'P.2.5': 'blueprint-tower',
-  'P.3': 'branch-arch',
-  'P.4': 'library-ring',
-  'P.5': 'robot-factory',
-};
-
-const LANDMARK_RULES: Array<[RegExp, LandmarkKey]> = [
-  [/variable|data type|store|storage/i, 'storage-tower'],
-  [/arithmetic|order of operations|operator/i, 'operator-tower'],
-  [/comment|document|docstring/i, 'blueprint-tower'],
-  [/decision|condition|clamp|branch|truth/i, 'branch-arch'],
-  [/list|loop|iteration|for-loop|while-loop/i, 'library-ring'],
-  [/circuit|mosfet|diode|filter|ground|trace/i, 'circuit-yard'],
-  [/power|battery|regulator|voltage|capacitor|current/i, 'power-station'],
-  [/sensor|encoder|gyro|accelerometer|imu|magnet/i, 'sensor-rig'],
-  [/gear|joint|torque|kinematic|inertia|gantry/i, 'assembly-gantry'],
-  [/control|pid|estim|observer|complementary/i, 'control-observatory'],
-  [/trajectory|autonom|planning|dome/i, 'autonomy-dome'],
-  [/capstone|bring-up|hil|production|system identification|smoke/i, 'capstone-spire'],
-  [/model|cad|draft|geometry|discipline/i, 'model-arch'],
-  [/function|assert|factory|robot/i, 'robot-factory'],
-];
-
-export interface LandmarkPlacement {
-  region: PathRegionId;
-  indexInDistrict?: number;
-}
-
-/**
- * The structure a lesson raises. The title's keyword is used only when that structure belongs to the
- * lesson's region; otherwise the region's pool is cycled by the lesson's place in its district.
- */
-export function landmarkFor(
-  lesson: Pick<PythonLessonItem, 'id' | 'title' | 'track'>,
-  placement?: LandmarkPlacement
-): LandmarkKey {
-  const region = placement?.region ?? regionForLesson(lesson);
-  const pool = LANDMARK_POOLS[region];
-  const known = LANDMARK_BY_ID[lesson.id];
-  if (known) return known;
-  for (const [pattern, key] of LANDMARK_RULES) {
-    if (pool.includes(key) && pattern.test(lesson.title)) return key;
-  }
-  return pool[(placement?.indexInDistrict ?? 0) % pool.length];
-}
-
-/**
- * Build the path: one node per lesson, in registry order, with its district, state and the one
- * action it allows. No clock, randomness or storage; the same inputs always draw the same city.
+ * Build every row, in path order.
+ *
+ * The first unverified lesson is `current`; every verified one is `completed`; everything else is
+ * `available`. When every lesson is verified there is no current row. `lastLessonId` only softens
+ * the current row's action from Start to Continue — it never changes the state or the order.
  */
 export function buildLearningPath(input: PathInput): PathNode[] {
-  const all = input.lessons ?? PYTHON_LESSONS;
-  let lessons: PythonLessonItem[];
-  if (input.lessonIds) {
-    const byId = new Map(all.map((lesson) => [lesson.id, lesson]));
-    lessons = input.lessonIds
-      .map((id) => byId.get(id))
-      .filter((lesson): lesson is PythonLessonItem => Boolean(lesson));
-  } else {
-    lessons = [...all];
-  }
-
-  const metas = lessons.map(districtOf);
-  const seen = new Map<string, number>();
-  const indexInDistrict = metas.map((meta) => {
-    const count = seen.get(meta.key) ?? 0;
-    seen.set(meta.key, count + 1);
-    return count;
-  });
-
   const verified = input.verified ?? {};
-  const firstUnverified = lessons.findIndex((lesson) => !verified[lesson.id]);
+  const lessons = input.lessons ?? PYTHON_LESSONS;
   const lastId = input.lastLessonId ?? null;
 
-  return lessons.map((lesson, index) => {
+  let firstUnverified = -1;
+  for (let index = 0; index < lessons.length; index += 1) {
+    if (!verified[lessons[index].id]) {
+      firstUnverified = index;
+      break;
+    }
+  }
+
+  return lessons.map((lesson, zeroIndex) => {
+    const meta = districtOf(lesson);
+
     let state: PathState;
     if (verified[lesson.id]) state = 'completed';
     else if (firstUnverified === -1) state = 'completed';
-    else if (index === firstUnverified) state = 'current';
-    // Every other lesson is open: the path is a map to explore, not a queue to unlock one step at
-    // a time, so nothing after the current stop is gated.
+    else if (zeroIndex === firstUnverified) state = 'current';
     else state = 'available';
 
     const action: PathAction =
       state === 'completed'
-        ? { kind: 'review', label: 'Review lesson' }
-        : state === 'current'
-          ? lastId === lesson.id
-            ? { kind: 'continue', label: 'Continue lesson' }
-            : { kind: 'start', label: 'Start lesson' }
-          : { kind: 'start', label: 'Start lesson' };
+        ? { kind: 'review', label: 'Review lesson', short: 'Review' }
+        : state === 'current' && lastId === lesson.id
+          ? { kind: 'continue', label: 'Continue lesson', short: 'Continue' }
+          : { kind: 'start', label: 'Start lesson', short: 'Start' };
 
-    const meta = metas[index];
     return {
       lesson,
-      index: index + 1,
-      indexInDistrict: indexInDistrict[index],
+      index: zeroIndex + 1,
       district: meta.key,
       districtLabel: meta.label,
       districtShort: meta.short,
-      tier: meta.tier,
-      region: meta.region,
-      landmark: landmarkFor(lesson, {
-        region: meta.region,
-        indexInDistrict: indexInDistrict[index],
-      }),
+      tier: tierOf(lesson),
+      group: meta.group,
       state,
       action,
-      prerequisite: null,
     };
   });
 }
 
-/** The districts, as consecutive runs of the same track or module subject. */
+/** The parts, as consecutive runs of the same track or module subject. */
 export function pathDistricts(nodes: readonly PathNode[]): PathDistrict[] {
   const districts: PathDistrict[] = [];
   for (let index = 0; index < nodes.length; index += 1) {
@@ -343,9 +248,7 @@ export function pathDistricts(nodes: readonly PathNode[]): PathDistrict[] {
     districts.push({
       key: node.district,
       label: node.districtLabel,
-      short: node.districtShort,
-      region: node.region,
-      tier: node.tier,
+      group: node.group,
       first: index,
       last: index,
       count: 1,
@@ -357,63 +260,7 @@ export function pathDistricts(nodes: readonly PathNode[]): PathDistrict[] {
   return districts;
 }
 
-/**
- * One rendered map image: a run of districts whose stops all fit in one plate.
- *
- * The composition is drawn for one image, not ninety-seven chips: a page carries at most
- * `maxStops` stops, evenly spread by the island builder, so every map image has room for the road.
- * Pages are balanced — the split minimises the fullest page — so the last image is never the
- * crowded one.
- */
-export interface PathPage {
-  districts: PathDistrict[];
-  /** 1-based number of the page's first district in the whole path. */
-  first: number;
-  /** Stops on this page. */
-  count: number;
-}
-
-export function pathPages(districts: readonly PathDistrict[], maxStops = 30): PathPage[] {
-  const total = districts.reduce((sum, district) => sum + district.count, 0);
-  if (districts.length === 0) return [];
-  const pageCount = Math.max(1, Math.ceil(total / maxStops));
-  const n = districts.length;
-  const sums = [0];
-  for (const district of districts) sums.push(sums[sums.length - 1] + district.count);
-  // dp[p][i]: the smallest possible fullest page for the first i districts in p pages.
-  const dp: number[][] = Array.from({ length: pageCount + 1 }, () => Array(n + 1).fill(Infinity));
-  const cut: number[][] = Array.from({ length: pageCount + 1 }, () => Array(n + 1).fill(-1));
-  dp[0][0] = 0;
-  for (let p = 1; p <= pageCount; p += 1) {
-    for (let i = 1; i <= n; i += 1) {
-      for (let j = 0; j < i; j += 1) {
-        if (dp[p - 1][j] === Infinity) continue;
-        const sum = sums[i] - sums[j];
-        const worst = Math.max(dp[p - 1][j], sum);
-        if (worst < dp[p][i]) {
-          dp[p][i] = worst;
-          cut[p][i] = j;
-        }
-      }
-    }
-  }
-  const pieces: PathDistrict[][] = [];
-  let end = n;
-  for (let p = pageCount; p >= 1; p -= 1) {
-    const start = cut[p][end];
-    if (start < 0) return districts.map((district) => ({ districts: [district], first: 0, count: district.count }));
-    pieces.unshift(districts.slice(start, end));
-    end = start;
-  }
-  let first = 1;
-  return pieces.map((part) => {
-    const page = { districts: part, first, count: part.reduce((sum, district) => sum + district.count, 0) };
-    first += part.length;
-    return page;
-  });
-}
-
-/** How much of the slice is verified, for the header's meter. */
+/** How much of the list is verified, for the header's progress line. */
 export function pathSummary(nodes: readonly PathNode[]): { done: number; total: number } {
   return {
     done: nodes.filter((node) => node.state === 'completed').length,
@@ -421,16 +268,41 @@ export function pathSummary(nodes: readonly PathNode[]): { done: number; total: 
   };
 }
 
-/** The words a platform announces, including its state: the label is never colour alone. */
+/** The words a row announces, including its state: state is never colour alone. */
 export function stateLabel(state: PathState): string {
   switch (state) {
     case 'completed':
-      return 'Completed';
+      return 'Verified';
     case 'current':
       return 'Current lesson';
     case 'available':
-      return 'Available';
-    case 'locked':
-      return 'Locked';
+      return 'Open';
   }
+}
+
+/** The lower-case text a search reads: id, title, goal, ideas and the part's two names. */
+export function lessonSearchText(node: PathNode): string {
+  return [
+    node.lesson.id,
+    node.lesson.title,
+    node.lesson.goal,
+    node.lesson.ideas.join(' '),
+    node.districtLabel,
+    node.districtShort,
+  ]
+    .join(' ')
+    .toLowerCase();
+}
+
+/**
+ * Lessons that match every word of the query across id, title, goal, ideas and part name.
+ * A blank query returns the whole path in order.
+ */
+export function filterPathLessons(nodes: readonly PathNode[], query: string): PathNode[] {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...nodes];
+  return nodes.filter((node) => {
+    const haystack = lessonSearchText(node);
+    return words.every((word) => haystack.includes(word));
+  });
 }
