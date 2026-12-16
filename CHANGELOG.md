@@ -2,7 +2,7 @@
 
 All structural changes, lesson splits, curriculum reorderings, angle-convention standardizations, and automated verification additions are logged below.
 
-**Release identity: `4.24.2`.** `package.json` is the one place the number lives; the workbench's footer
+**Release identity: `4.25.0`.** `package.json` is the one place the number lives; the workbench's footer
 prints it (through the define `vite.config.ts` injects), and `npm run test:smoke` and
 `npm run test:e2e:pages` pin the footer to the file. Entries below keep the run numbers they shipped
 with; they are a record, not a second version.
@@ -26,7 +26,7 @@ the city map, its nine background photos (`app/public/learning-path/`), the pain
 `learningPathRegions`), the `three` and `@types/three` packages, the `vendor-three` chunk rule,
 `?part=` paging and the plate-scoring scripts. **Kept:** the same route, header Lessons door,
 97-lesson registry, 21 parts, `startLessonFromPath` and Back scroll memory. States are now
-Verified, Current lesson and Open — every row is open, with no preview sheet.
+Verified, Current lesson and Open — every row is open, with no preview sheet. Release 4.25.0.
 
 - Rewrote `app/src/learningPath.ts` (groups, parts, actions, `filterPathLessons`) and
   `app/src/components/learningPath/LearningPathPage.tsx` + `learningPath.css` (1,026 lines,
@@ -46,6 +46,8 @@ Verified, Current lesson and Open — every row is open, with no preview sheet.
   #94 (`LearningPathDevOverlay`, `learningPathDev`, `learningPathLocal`, `learningPathRoute`,
   `learningPathShipped`, `trackPlates`, `paintedPlate`, `learningPathIslands`, `layout.json`,
   the four track plates, its test harness and its browser suite) because the map it edits is gone.
+- Bumped the brand version to 4.25.0 and re-recorded the `tab-links` surface snapshot for main's
+  refreshed link-sweep data.
 
 ---
 

@@ -4,6 +4,19 @@ Status: shipped in 4.23.0 as a map; redesigned on 2026-12-16 as a plain course l
 describes the page as it is now. The old city map, its nine background pictures and its three.js
 sky scene are removed.
 
+```mermaid
+flowchart LR
+    P["?view=lessons"] --> H["Header: counts and progress card"]
+    P --> S["Search: filters rows by word or code"]
+    P --> M["Course map: 21 parts, sticky at 1024 px+"]
+    P --> L["List: 97 rows"]
+    L --> G1["Start here: 24 lessons in 3 parts"]
+    L --> G2["Core lessons: 23 lessons in 9 parts"]
+    L --> G3["Practice labs: 50 lessons in 9 parts"]
+    L --> R["Lesson row button"]
+    R --> W["startLessonFromPath opens the runner"]
+```
+
 ## What the page is
 
 - A whole page, not a seventeenth tab. The header's **Lessons** button
