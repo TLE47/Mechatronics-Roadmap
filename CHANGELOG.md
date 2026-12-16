@@ -39,8 +39,13 @@ Verified, Current lesson and Open — every row is open, with no preview sheet.
 - Rewrote `scripts/test_learning_path.mjs` (13 checks) and `scripts/e2e_learning_path.mjs`; updated
   `scripts/e2e_micro.mjs` to click `lp-lesson-P.1` directly.
 - Updated `docs/PLAN-learning-path.md` and `docs/README.md`; lowered every bundle ceiling in
-  `docs/weight-budget.json` after measuring: local js 1,278,987 B / total 4,047,206 B / css
-  40,555 B, signed-in js 1,338,624 B / total 4,106,844 B (the Lessons chunk is 4.6 kB gzipped).
+  `docs/weight-budget.json` after measuring: local js 1,279,084 B / total 4,047,303 B / css
+  40,555 B, signed-in js 1,338,678 B / total 4,106,898 B (the Lessons chunk is 4.6 kB gzipped).
+- Merged `main` after the redesign: kept main's link-sweep history data, the service worker's
+  network-first branch and the Chromium cache lookup, and dropped the old-map admin editor from
+  #94 (`LearningPathDevOverlay`, `learningPathDev`, `learningPathLocal`, `learningPathRoute`,
+  `learningPathShipped`, `trackPlates`, `paintedPlate`, `learningPathIslands`, `layout.json`,
+  the four track plates, its test harness and its browser suite) because the map it edits is gone.
 
 ---
 

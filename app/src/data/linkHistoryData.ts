@@ -241,6 +241,40 @@ export const LINK_HISTORY: LinkHistoryPoint[] = [
       "SERVER_ERROR": 0,
       "UNREACHABLE": 6
     }
+  },
+  {
+    "date": "2026-12-07T17:39:29+00:00",
+    "urls": 608,
+    "served": 568,
+    "notChecked": 40,
+    "failed": 0,
+    "blocked": 34,
+    "unreachable": 6,
+    "serverError": 0,
+    "verdicts": {
+      "BLOCKED": 34,
+      "FAIL": 0,
+      "PASS": 568,
+      "SERVER_ERROR": 0,
+      "UNREACHABLE": 6
+    }
+  },
+  {
+    "date": "2026-12-14T23:38:00+00:00",
+    "urls": 608,
+    "served": 570,
+    "notChecked": 38,
+    "failed": 0,
+    "blocked": 35,
+    "unreachable": 3,
+    "serverError": 0,
+    "verdicts": {
+      "BLOCKED": 35,
+      "FAIL": 0,
+      "PASS": 570,
+      "SERVER_ERROR": 0,
+      "UNREACHABLE": 3
+    }
   }
 ];
 
@@ -264,7 +298,7 @@ export interface LatestLinkReport {
 
 /** Null only for a run recorded before the checker added structured report rows. */
 export const LATEST_LINK_REPORT: LatestLinkReport | null = {
-  "date": "2026-11-30T17:31:07+00:00",
+  "date": "2026-12-14T23:38:00+00:00",
   "totalUrls": 608,
   "hardFailures": [],
   "notChecked": [
@@ -398,7 +432,7 @@ export const LATEST_LINK_REPORT: LatestLinkReport | null = {
     },
     {
       "url": "https://www.analog.com/en/resources/design-tools-and-calculators/ltspice-simulator.html",
-      "reason": "UNREACHABLE (The read operation timed out)",
+      "reason": "BLOCKED (403)",
       "sources": [
         "01-electronics-and-power/README.md",
         "modules/01-electronics.T2.01a.md",
@@ -407,14 +441,14 @@ export const LATEST_LINK_REPORT: LatestLinkReport | null = {
     },
     {
       "url": "https://www.analog.com/media/en/training-seminars/tutorials/MT-031.pdf",
-      "reason": "UNREACHABLE (The read operation timed out)",
+      "reason": "BLOCKED (403)",
       "sources": [
         "01-electronics-and-power/README.md"
       ]
     },
     {
       "url": "https://www.analog.com/media/en/training-seminars/tutorials/MT-101.pdf",
-      "reason": "UNREACHABLE (The read operation timed out)",
+      "reason": "BLOCKED (403)",
       "sources": [
         "01-electronics-and-power/README.md",
         "modules/01-electronics.T1.01b.md"
@@ -467,6 +501,13 @@ export const LATEST_LINK_REPORT: LatestLinkReport | null = {
       "reason": "BLOCKED (429)",
       "sources": [
         "resources/textbooks-and-papers.md"
+      ]
+    },
+    {
+      "url": "https://www.pieter-jan.com/node/11",
+      "reason": "BLOCKED (401)",
+      "sources": [
+        "05-control-and-estimation/README.md"
       ]
     },
     {
@@ -548,134 +589,152 @@ export interface HostRecurrence {
 }
 
 /** Runs whose record carried its unverified URL list; older rows cannot contribute. */
-export const HOST_RECURRENCE_RUNS: number = 12;
+export const HOST_RECURRENCE_RUNS: number = 14;
 
 export const HOST_RECURRENCE: HostRecurrence[] = [
   {
     "host": "sciencedirect.com",
-    "runs": 12,
+    "runs": 14,
     "urls": 4,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "analog.com",
-    "runs": 12,
+    "runs": 14,
     "urls": 3,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "ctms.engin.umich.edu",
-    "runs": 12,
+    "runs": 14,
     "urls": 2,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "mathworks.com",
-    "runs": 12,
+    "runs": 14,
     "urls": 2,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "raspberrypi.com",
-    "runs": 12,
+    "runs": 14,
     "urls": 2,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "advanced.onlinelibrary.wiley.com",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "dl.acm.org",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "doi.org",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "elmerfem.org",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "iso.org",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "journals.sagepub.com",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "maxongroup.com",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "mitpress.mit.edu",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "ngspice.sourceforge.io",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "onlinelibrary.wiley.com",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "rug.nl",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "sapien.ucsd.edu",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "science.org",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "w3.org",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "wiki.linuxfoundation.org",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "ww1.microchip.com",
-    "runs": 12,
+    "runs": 14,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
+  },
+  {
+    "host": "reddit.com",
+    "runs": 10,
+    "urls": 3,
+    "lastSeen": "2026-12-14T23:38:00+00:00"
+  },
+  {
+    "host": "en.cppreference.com",
+    "runs": 10,
+    "urls": 1,
+    "lastSeen": "2026-12-14T23:38:00+00:00"
+  },
+  {
+    "host": "summerschool.stiff-project.org",
+    "runs": 10,
+    "urls": 1,
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "st.com",
@@ -702,28 +761,16 @@ export const HOST_RECURRENCE: HostRecurrence[] = [
     "lastSeen": "2026-11-11T21:07:12+00:00"
   },
   {
-    "host": "reddit.com",
-    "runs": 8,
-    "urls": 3,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
-  },
-  {
-    "host": "en.cppreference.com",
-    "runs": 8,
-    "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
-  },
-  {
-    "host": "summerschool.stiff-project.org",
-    "runs": 8,
-    "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
-  },
-  {
     "host": "fbsbook.org",
     "runs": 7,
     "urls": 0,
     "lastSeen": "2026-11-03T07:38:26+00:00"
+  },
+  {
+    "host": "telesens.co",
+    "runs": 6,
+    "urls": 1,
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "compliantmechanisms.byu.edu",
@@ -732,10 +779,16 @@ export const HOST_RECURRENCE: HostRecurrence[] = [
     "lastSeen": "2026-11-16T14:04:36+00:00"
   },
   {
-    "host": "telesens.co",
+    "host": "blender.org",
     "runs": 4,
     "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
+    "lastSeen": "2026-12-14T23:38:00+00:00"
+  },
+  {
+    "host": "pi.website",
+    "runs": 4,
+    "urls": 1,
+    "lastSeen": "2026-12-14T23:38:00+00:00"
   },
   {
     "host": "learn.sparkfun.com",
@@ -762,28 +815,28 @@ export const HOST_RECURRENCE: HostRecurrence[] = [
     "lastSeen": "2026-10-19T22:24:26+00:00"
   },
   {
-    "host": "blender.org",
-    "runs": 2,
-    "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
-  },
-  {
-    "host": "pi.website",
-    "runs": 2,
-    "urls": 1,
-    "lastSeen": "2026-11-30T17:31:07+00:00"
-  },
-  {
     "host": "ieee-ies.org",
     "runs": 2,
     "urls": 0,
     "lastSeen": "2026-11-09T14:28:47+00:00"
   },
   {
+    "host": "pieter-jan.com",
+    "runs": 1,
+    "urls": 1,
+    "lastSeen": "2026-12-14T23:38:00+00:00"
+  },
+  {
     "host": "cs.stanford.edu",
     "runs": 1,
     "urls": 0,
     "lastSeen": "2026-10-29T04:58:34+00:00"
+  },
+  {
+    "host": "en.wikipedia.org",
+    "runs": 1,
+    "urls": 0,
+    "lastSeen": "2026-12-07T17:39:29+00:00"
   },
   {
     "host": "web.stanford.edu",

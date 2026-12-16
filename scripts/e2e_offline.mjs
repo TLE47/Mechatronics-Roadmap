@@ -270,6 +270,37 @@ async function checkStaleShellRefresh(browser) {
       /name="mechalab-build" content="new"/,
       'the new worker must have refreshed the cached shell to the new document'
     );
+
+    // The shipped Learning Path design is the one public asset that changes in place. Prove the
+    // worker's branch against a real CacheStorage entry: a changed file is seen on the next online
+    // request (network-first, not the hashed-asset cache-first path), and the last copy is still
+    // served with the network off.
+    const layoutFile = path.join(tempRoot, 'learning-path', 'layout.json');
+    fs.mkdirSync(path.dirname(layoutFile), { recursive: true });
+    const layoutDoc = (curve) =>
+      JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), curve, nodes: {}, links: [], art: {} });
+    fs.writeFileSync(layoutFile, layoutDoc(0.3));
+    const firstLayout = await page.evaluate(async () =>
+      (await fetch('learning-path/layout.json', { cache: 'no-store' })).json()
+    );
+    assert.equal(firstLayout.curve, 0.3, 'the worker did not serve the first shipped design');
+    fs.writeFileSync(layoutFile, layoutDoc(0.6));
+    const secondLayout = await page.evaluate(async () =>
+      (await fetch('learning-path/layout.json', { cache: 'no-store' })).json()
+    );
+    assert.equal(
+      secondLayout.curve,
+      0.6,
+      'a changed layout.json was answered from the worker cache instead of the network'
+    );
+    await context.setOffline(true);
+    const cachedLayout = await page.evaluate(async () =>
+      (await fetch('learning-path/layout.json', { cache: 'no-store' })).json()
+    );
+    assert.equal(cachedLayout.curve, 0.6, 'the network-first cache was not available offline');
+    await context.setOffline(false);
+    console.log('  ok shipped layout: network-first saw a change, and the last copy served offline');
+
     assert.deepEqual(pageErrors, [], `the stale-shell page threw: ${pageErrors.join(' | ')}`);
     console.log('  ok stale shell: one normal reload reached entry-new with the new worker controlling');
   } finally {
