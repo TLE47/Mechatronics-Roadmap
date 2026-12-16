@@ -16,6 +16,34 @@ flowchart LR
 
 ---
 
+## [2026-12-16] — Learning Path becomes a plain course list
+
+`?view=lessons` is now a course list with a route rail, search and a sticky course map. **Removed:**
+the city map, its nine background photos (`app/public/learning-path/`), the painted-art modules
+(`CityScenery`, `LandmarkRenderer`, `Landmarks`, `LessonNode`, `LessonPreview`, `PathBackdrop`,
+`cloudSeaArt`, `islandScene`, `landmarkArt`, `padArt`, `paintedPlate`), the old 7,787-line
+`learningPath.css`, the map helpers (`learningPathIslands`, `learningPathLayout`,
+`learningPathRegions`), the `three` and `@types/three` packages, the `vendor-three` chunk rule,
+`?part=` paging and the plate-scoring scripts. **Kept:** the same route, header Lessons door,
+97-lesson registry, 21 parts, `startLessonFromPath` and Back scroll memory. States are now
+Verified, Current lesson and Open — every row is open, with no preview sheet.
+
+- Rewrote `app/src/learningPath.ts` (groups, parts, actions, `filterPathLessons`) and
+  `app/src/components/learningPath/LearningPathPage.tsx` + `learningPath.css` (1,026 lines,
+  app tokens only; title, counts, progress card, Up next button, search, sticky course map,
+  three-group list with a route rail, per-row state and action).
+- Back from a lesson returns to a search as well: the session record now keeps the query beside
+  the scroll offset, so the filtered list, its results and its offset come back. Row focus rings
+  are drawn inside the clipped list, a course-map jump moves focus to the target part heading,
+  and phone rows, header buttons, map links and the clear button are 44 px targets.
+- Rewrote `scripts/test_learning_path.mjs` (13 checks) and `scripts/e2e_learning_path.mjs`; updated
+  `scripts/e2e_micro.mjs` to click `lp-lesson-P.1` directly.
+- Updated `docs/PLAN-learning-path.md` and `docs/README.md`; lowered every bundle ceiling in
+  `docs/weight-budget.json` after measuring: local js 1,278,987 B / total 4,047,206 B / css
+  40,555 B, signed-in js 1,338,624 B / total 4,106,844 B (the Lessons chunk is 4.6 kB gzipped).
+
+---
+
 ## [2026-11-25] — Learning Path landmark SVG frame extracted
 
 `LandmarkRenderer.tsx` now owns the shared landmark `<svg>` frame: its viewBox, `lp-art` and

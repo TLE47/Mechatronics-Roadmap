@@ -201,8 +201,9 @@ const IntroPage = React.lazy(() =>
 );
 
 /**
- * The Learning Path. A page, not a tab: the shell's sixteen tabs keep their snapshot and their
- * names, and a learner who never presses Lessons never downloads the city or its style sheet.
+ * The Lessons page. A page, not a tab: the shell's sixteen tabs keep their snapshot and their
+ * names, and a learner who never presses Lessons never downloads the course list or its style
+ * sheet.
  */
 const LearningPathPage = React.lazy(() =>
   import('./components/learningPath/LearningPathPage').then((module) => ({

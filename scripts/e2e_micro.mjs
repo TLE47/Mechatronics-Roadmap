@@ -132,7 +132,6 @@ async function main() {
     await page.getByTestId('btn-open-lessons').click();
     await page.getByTestId('learning-path').waitFor({ timeout: 30000 });
     await page.getByTestId('lp-lesson-P.1').click();
-    await page.getByTestId('lp-preview-action').click();
     await page.getByTestId('lesson-brief').waitFor({ timeout: 30000 });
     assert.equal(
       await page.getByTestId('btn-open-micro').count(),

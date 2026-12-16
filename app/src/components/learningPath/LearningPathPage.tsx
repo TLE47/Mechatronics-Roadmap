@@ -1,75 +1,22 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Check, ChevronDown, Search, X } from 'lucide-react';
 import {
-  ArrowRight,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
-  Compass,
-} from 'lucide-react';
-import {
+  PATH_GROUPS,
   buildLearningPath,
+  filterPathLessons,
   pathDistricts,
-  pathPages,
   pathSummary,
+  shortLessonId,
   stateLabel,
   type PathDistrict,
+  type PathGroup,
   type PathNode,
-  type PathState,
 } from '../../learningPath.ts';
-import { buildArchipelago } from '../../learningPathIslands.ts';
 import { readPathMemory, rememberPath } from '../../learningPathScroll.ts';
 import { readLastLessonId } from '../../lastLesson.ts';
-import { PHONE_VIEWPORT_QUERY } from '../../phoneViewport.ts';
-import { useMediaQuery } from '../../useMediaQuery.ts';
-import { Sheet } from '../Sheet';
-import { districtTheme } from './CityScenery.tsx';
-import { LessonNode } from './LessonNode.tsx';
-import { paintPlate } from './paintedPlate.ts';
-
-/**
- * Keep a stop's label inside the frame without moving the stop.
- *
- * The label is centred under its marker and can be 284 px wide, so a stop in the first or last
- * column used to run off the edge — the current lesson's label was cut to "iables and Fundamental
- * Data T..." at 1440. The page knows the stop's x in world space, so it hands the label the shift it
- * needs and the marker stays exactly on the road.
- */
-function clampLabelShift(centreX: number, width: number): number {
-  const half = 146;
-  const margin = 14;
-  const left = centreX - half;
-  const right = centreX + half;
-  if (left < margin) return margin - left;
-  if (right > width - margin) return width - margin - right;
-  return 0;
-}
-import { LessonPreviewBody, LessonPreviewCard } from './LessonPreview.tsx';
-import { PathBackdrop } from './PathBackdrop.tsx';
-import { IslandScene } from './islandScene.ts';
+import { parseInline } from '../../readerMarkdown';
+import { MathView } from '../MathView';
 import './learningPath.css';
-
-/**
- * The Learning Path (`app/src/components/learningPath/LearningPathPage.tsx`).
- *
- * A page, not a tab: the shell owns sixteen tabs and this is a destination reached from Home and
- * from Lessons, in the same way Home and the introduction are. It is lazy-loaded, so the
- * workbench's initial bundle does not carry the city or its style sheet.
- *
- * The world is an archipelago. Every district is an island — a slab sized by the lessons it carries,
- * holding a small serpentine of platforms — and the islands are stacked down the page in a zig-zag,
- * joined by one neon road. `learningPathIslands` owns that geometry; this page measures the box it
- * will draw into and hands the width over, which is the only measurement the layout needs.
- *
- * Everything drawn here is still derived: the platforms are every row of `pythonLessonsData` in its
- * own order, the islands are contiguous runs of those rows (`pathDistricts`), their counts and states
- * come from the verified map the workbench already reads. There is no page-size limit and no phase
- * filter: a row added to the registry appears here on the next build.
- *
- * The page is still a page. It scrolls, a district chip scrolls to its island, the scroll offset is
- * remembered, and every platform is a focusable button in document order — the archipelago changes
- * what the world looks like, not how it is read.
- */
 
 interface LearningPathPageProps {
   verified: Record<string, boolean>;
@@ -77,26 +24,16 @@ interface LearningPathPageProps {
   onOpenRunner: () => void;
 }
 
-const STATES: PathState[] = ['completed', 'current', 'available', 'locked'];
+interface PartEntry {
+  district: PathDistrict;
+  index: number;
+  lessons: PathNode[];
+}
 
-/**
- * The phone camera in world px per screen px: the frozen 390 px capture's 1200 px world. It is a
- * constant rather than a width, so the map's plaques, plates and type keep one physical size on
- * every phone; the world is widened or narrowed to the screen instead of the screen being zoomed.
- */
-const PHONE_WORLD_PER_PX = 1200 / 390;
-
-/**
- * One painting per track. The world still has a ground plate behind everything, but each plateau
- * lays its own image under its own stops, so a track reads as its own place on the map instead of
- * every chip standing on the same picture.
- */
-const STATE_NOTE: Record<PathState, string> = {
-  completed: 'verified',
-  current: 'the next one to earn',
-  available: 'one step ahead',
-  locked: 'preview only',
-};
+interface GroupSection {
+  group: PathGroup;
+  parts: PartEntry[];
+}
 
 function prefersReducedMotion(): boolean {
   try {
@@ -110,994 +47,464 @@ function prefersReducedMotion(): boolean {
   }
 }
 
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+/** The goal's inline marks (`**bold**`, code, maths) in plain list typography. */
+function goalRuns(text: string, keyPrefix: string): React.ReactNode[] {
+  return parseInline(text).map((run, index) => {
+    const key = `${keyPrefix}${index}`;
+    switch (run.k) {
+      case 'code':
+        return <code key={key}>{run.v}</code>;
+      case 'strong':
+        return <strong key={key}>{goalRuns(run.v, `${key}-`)}</strong>;
+      case 'em':
+        return <em key={key}>{goalRuns(run.v, `${key}-`)}</em>;
+      case 'u':
+        return <u key={key}>{goalRuns(run.v, `${key}-`)}</u>;
+      case 'link':
+        return <React.Fragment key={key}>{goalRuns(run.v, `${key}-`)}</React.Fragment>;
+      case 'math':
+        return <MathView key={key} math={run.v} className="lp-math" />;
+      default:
+        return <React.Fragment key={key}>{run.v}</React.Fragment>;
+    }
+  });
+}
+
+/** The row's goal line. Hidden for module rows whose goal only repeats the title. */
+function GoalLine({ lesson }: { lesson: PathNode['lesson'] }) {
+  const goal = lesson.goal.trim();
+  if (!goal) return null;
+  if (lesson.track === 'modules' && lesson.title.trim().startsWith(goal)) return null;
+  return <span className="lp-goal">{goalRuns(lesson.goal, 'goal')}</span>;
+}
+
+const LessonRow: React.FC<{
+  node: PathNode;
+  total: number;
+  showPart?: boolean;
+  onOpen: (lessonId: string) => void;
+}> = ({ node, total, showPart = false, onOpen }) => {
+  const { lesson } = node;
+  const checks = lesson.instructorTestSummary.length;
+  return (
+    <li className="lp-entry">
+      <button
+        type="button"
+        className="lp-row"
+        data-testid={`lp-lesson-${lesson.id}`}
+        data-state={node.state}
+        data-district={node.district}
+        onClick={() => onOpen(lesson.id)}
+      >
+        <span className="sr-only">
+          {`Lesson ${node.index} of ${total}: ${lesson.title}. ${node.districtLabel}. ${stateLabel(node.state)}. ${node.action.label}.`}
+        </span>
+        <span className="lp-rail" aria-hidden="true">
+          <span className="lp-stop">{node.state === 'completed' && <Check strokeWidth={3.4} />}</span>
+        </span>
+        <span className="lp-index" aria-hidden="true">
+          {node.index}
+        </span>
+        <span className="lp-id" aria-hidden="true">
+          {shortLessonId(lesson)}
+        </span>
+        <span className="lp-main" aria-hidden="true">
+          <span className="lp-name">{lesson.title}</span>
+          <GoalLine lesson={lesson} />
+          <span className="lp-meta">
+            <span className="lp-state" data-state={node.state}>
+              {stateLabel(node.state)}
+            </span>
+            {checks > 0 && (
+              <>
+                <span className="lp-dot" aria-hidden="true">
+                  ·
+                </span>
+                <span>
+                  {checks} {checks === 1 ? 'check' : 'checks'}
+                </span>
+              </>
+            )}
+            {node.tier !== null && (
+              <>
+                <span className="lp-dot" aria-hidden="true">
+                  ·
+                </span>
+                <span>Tier {node.tier}</span>
+              </>
+            )}
+            {showPart && (
+              <>
+                <span className="lp-dot" aria-hidden="true">
+                  ·
+                </span>
+                <span>{node.districtLabel}</span>
+              </>
+            )}
+          </span>
+        </span>
+        <span className="lp-go" aria-hidden="true">
+          {node.action.short}
+          <ArrowRight />
+        </span>
+      </button>
+    </li>
+  );
+};
+
 export const LearningPathPage: React.FC<LearningPathPageProps> = ({
   verified,
   onStartLesson,
   onOpenRunner,
 }) => {
-  const phone = useMediaQuery(PHONE_VIEWPORT_QUERY);
-  // The short half of the phone query: a phone on its side is wider than 767 px, so the path's
-  // phone styles are keyed on the same query the shell uses. Landscape is a phone too, but its
-  // frame is the viewport, so the trail scrolls inside the map instead of the document.
-  const landscape = useMediaQuery('(max-height: 500px) and (pointer: coarse) and (orientation: landscape)');
-  const [lastLessonId] = useState<string | null>(() => {
-    try {
-      return readLastLessonId();
-    } catch {
-      return null;
-    }
-  });
+  const [query, setQuery] = useState(() => readPathMemory().query);
+  const [tocOpen, setTocOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const lastLessonId = useMemo(() => readLastLessonId(), []);
   const nodes = useMemo(
     () => buildLearningPath({ verified, lastLessonId }),
     [verified, lastLessonId]
   );
-  const districts = useMemo(() => pathDistricts(nodes), [nodes]);
-  // One page at a time: the composition carries at most thirty chips, so the road has room in the
-  // image. Pages are balanced by the splitter; `pathPages` is pinned by the suite.
-  const pages = useMemo(() => pathPages(districts), [districts]);
-  const [pageIndex, setPageIndex] = useState(() => {
-    // Deep link: `?part=2` opens the second map image, so a page can be shared or captured.
-    try {
-      const part = Number(new URLSearchParams(window.location.search).get('part'));
-      return Number.isFinite(part) && part >= 1 ? part - 1 : 0;
-    } catch {
-      return 0;
-    }
-  });
-  const page = pages[Math.min(pageIndex, Math.max(0, pages.length - 1))] ?? null;
-  const pageDistricts = page?.districts ?? districts;
-  const districtOffset = pages
-    .slice(0, Math.min(pageIndex, pages.length))
-    .reduce((sum, part) => sum + part.districts.length, 0);
-  // The map's rail names every district in the city, not only the ones on this image: a learner who
-  // wants the capstone should not have to guess which part it lives on. Each chip remembers its
-  // image, and choosing one turns to that image before it scrolls.
-  const pageFirst = useMemo(() => {
-    const firsts: number[] = [];
-    let seen = 0;
-    for (const part of pages) {
-      firsts.push(seen);
-      seen += part.districts.length;
-    }
-    return firsts;
-  }, [pages]);
-  const districtPart = useMemo(() => {
-    const partOf: number[] = [];
-    pages.forEach((entry, index) => {
-      entry.districts.forEach(() => partOf.push(index));
-    });
-    return partOf;
-  }, [pages]);
-  const summary = pathSummary(nodes);
-  const percent = summary.total === 0 ? 0 : Math.round((summary.done / summary.total) * 100);
-  const districtsDone = districts.filter((district) => district.done === district.count).length;
-  const quarters = new Set(nodes.map((node) => node.region)).size;
+  const summary = useMemo(() => pathSummary(nodes), [nodes]);
 
-  // The archipelago needs the pixel width it will be drawn into. Measure once, then follow resizes:
-  // the platforms and landmarks are pixels, so an island cannot be a percentage of anything.
-  const worldRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<HTMLDivElement | null>(null);
-  const [worldWidth, setWorldWidth] = useState(0);
-  const [viewportWidth, setViewportWidth] = useState(0);
-  const [viewportHeight, setViewportHeight] = useState(0);
-  useEffect(() => {
-    const update = () => {
-      setViewportWidth(window.innerWidth);
-      setViewportHeight(window.innerHeight);
-    };
-    update();
-    window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
-  }, []);
-  useEffect(() => {
-    const element = worldRef.current;
-    if (!element) return;
-    const measure = () => setWorldWidth(Math.round(element.clientWidth));
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+  const { groups, parts } = useMemo(() => {
+    const districts = pathDistricts(nodes);
+    const byDistrict = new Map<string, PathNode[]>();
+    for (const node of nodes) {
+      const list = byDistrict.get(node.district);
+      if (list) list.push(node);
+      else byDistrict.set(node.district, [node]);
+    }
+    let partIndex = 0;
+    const builtGroups: GroupSection[] = PATH_GROUPS.map((group) => ({
+      group,
+      parts: districts
+        .filter((district) => district.group === group.id)
+        .map((district) => ({
+          district,
+          index: partIndex++,
+          lessons: byDistrict.get(district.key) ?? [],
+        })),
+    }));
+    return { groups: builtGroups, parts: builtGroups.flatMap((section) => section.parts) };
+  }, [nodes]);
 
-  // The phone camera never changes: every screen shows the same slice of city at the same scale,
-  // 1200 world px to 390 screen px, so a 320 px phone and a 430 px one both get a 43 px plaque to
-  // hit and the same 9.5 px name. Only the world's width follows the screen, which is what makes
-  // the trail fill the frame instead of being cut on a small phone or stranded on a large one.
-  const phoneWorldWidth = Math.max(320, Math.round((viewportWidth || 390) * PHONE_WORLD_PER_PX));
-  const world = useMemo(
-    () =>
-      buildArchipelago(pageDistricts, {
-        // The phone map is built at the screen's own width through one camera (`screen / 0.325`):
-        // a world no wider than the frame can never show the band it was frozen from, so the band
-        // exists in world space and the camera frames every phone from it.
-        width: phone ? phoneWorldWidth : worldWidth || 1200,
-        compact: phone,
-        // A phone part is a trail, not one screen: the world is 120 + 140 + 242 x (stops - 1) px
-        // tall, so a 784 px band holds ten plaques at the 0.325 camera. This floor only keeps a
-        // very short part a full band tall; the plate draws the frozen strip as its first band.
-        minHeight: phone ? 2412 : viewportHeight,
-      }),
-    [pageDistricts, worldWidth, phone, phoneWorldWidth, viewportHeight]
+  const current = useMemo(() => nodes.find((node) => node.state === 'current') ?? null, [nodes]);
+  const trimmedQuery = query.trim();
+  const searching = trimmedQuery.length > 0;
+  const matches = useMemo(
+    () => (searching ? filterPathLessons(nodes, trimmedQuery) : []),
+    [nodes, searching, trimmedQuery]
   );
-  const camera =
-    phone && world.width > 0 ? Math.min(1, (viewportWidth || 390) / world.width) : 1;
 
-  // The phone trail names every stop: the compact plate sits beside its plaque, and the side
-  // alternates down the map so the names weave with the road instead of stacking on one edge. A
-  // stop near an edge takes the side that has room instead — the plate is 230 world px wide, so on
-  // a 320 px phone a right-hand name at the far right of the trail would be cut by the frame, while
-  // the opposite side is empty sky.
-  const labelSides = useMemo(() => {
-    const sides = new Map<number, 'left' | 'right'>();
-    if (!phone) return sides;
-    // Plaque half, gap and the plate's own max width, all in world px (the phone camera is fixed).
-    const reach = 66 + 14 + 230;
-    const edge = 6;
-    let index = 0;
-    for (const island of world.islands) {
-      for (const point of island.nodes) {
-        const alternate = index % 2 === 0 ? 'left' : 'right';
-        const fitsRight = point.x + reach <= world.width - edge;
-        const fitsLeft = point.x - reach >= edge;
-        sides.set(
-          point.lesson,
-          alternate === 'right' && !fitsRight && fitsLeft
-            ? 'left'
-            : alternate === 'left' && !fitsLeft && fitsRight
-              ? 'right'
-              : alternate
-        );
-        index += 1;
-      }
-    }
-    return sides;
-  }, [world, phone]);
-
-  // The plate is redrawn per layout with the road painted into it: the artwork at the visible band,
-  // then the world's own polyline stroked in the plate's palette, so the painted road and the
-  // dashes are the same line at every width and scroll. It is drawn into the page's own canvas —
-  // the city and the road are on screen the moment the artwork is decoded, with no PNG/WebP
-  // encode, no blob URL and no second decode. One plate per geometry: a phone's address bar
-  // changes `innerHeight` while the map is already drawn, which rebuilt `world` and used to
-  // repaint the plate for nothing.
-  const plateRef = useRef<HTMLCanvasElement | null>(null);
-  const paintedKey = useRef('');
+  // Back from a lesson returns to where the list was left, search query and all. Two frames let the
+  // fonts and layout settle before the offset is applied.
   useEffect(() => {
-    const host = worldRef.current;
-    const surface = plateRef.current;
-    if (!host || !surface) return;
-    const key = `${world.width}x${world.height}:${phone ? 'phone' : 'wide'}`;
-    if (paintedKey.current === key) return;
-    paintedKey.current = key;
-    let cancelled = false;
-    const box = host.getBoundingClientRect();
-    const band = Math.max(1, Math.min(box.height, window.innerHeight - box.top));
-    delete surface.dataset.ready;
-    void paintPlate({
-      world,
-      band,
-      compact: phone,
-      scale: Math.max(1, world.width / Math.max(1, host.clientWidth)),
-      displayWidth: box.width,
-      pixelRatio: window.devicePixelRatio || 1,
-      canvas: surface,
-    }).then((painted) => {
-      if (cancelled || !painted) return;
-      surface.dataset.ready = 'true';
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [world, phone]);
-
-  // The 3D ground. `three` is a large dependency and a WebGL context can fail, so the scene is
-  // built here rather than at import time: if construction throws, the page keeps its CSS islands and
-  // every platform, label and test id behaves exactly as before.
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const routeRef = useRef<HTMLCanvasElement | null>(null);
-  const sceneRef = useRef<IslandScene | null>(null);
-  const routeSceneRef = useRef<IslandScene | null>(null);
-  const [stage3d, setStage3d] = useState(false);
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const host = worldRef.current;
-    if (!canvas || !host) return;
-    let scene: IslandScene;
-    try {
-      scene = new IslandScene(canvas, {
-        width: world.width,
-        height: world.height,
-        islands: world.islands,
-        points: world.points,
-      });
-    } catch {
-      setStage3d(false);
-      return;
-    }
-    sceneRef.current = scene;
-    // The road gets its own surface above the artwork; it is the same scene code in route mode.
-    let routeScene: IslandScene | null = null;
-    if (routeRef.current) {
-      try {
-        routeScene = new IslandScene(routeRef.current, {
-          width: world.width,
-          height: world.height,
-          islands: world.islands,
-          points: world.points,
-        }, 'route');
-        routeSceneRef.current = routeScene;
-      } catch {
-        routeScene = null;
-      }
-    }
-    setStage3d(true);
-    const resize = () => {
-      scene.resize(host.clientWidth, Math.max(320, window.innerHeight));
-      routeScene?.resize(host.clientWidth, Math.max(320, window.innerHeight));
-    };
-    resize();
-    scene.start();
-    routeScene?.start();
-    window.addEventListener('resize', resize);
-    return () => {
-      window.removeEventListener('resize', resize);
-      scene.dispose();
-      routeScene?.dispose();
-      sceneRef.current = null;
-      routeSceneRef.current = null;
-      setStage3d(false);
-    };
-  }, [world]);
-
-  /**
-   * Keep every constellation label clear of the floating HUD.
-   *
-   * The chart labels sit on a corner of their island, and a corner is exactly where the HUD plates
-   * live: `Python` sat under the district bar at 1440 and was invisible. The corner is chosen from
-   * the four by measurement — the first one that is inside the viewport and touches no plate and no
-   * other label — so the rule holds at every breakpoint without hand-tuned offsets.
-   */
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-
-  /**
-   * Place the four constellation plates in genuine empty sky.
-   *
-   * A plate may not touch the floating HUD, another plate, or a planet: on a dense arm a centred
-   * 140 px chip usually has a marker under it, so the search starts at the stretch's own centre of
-   * mass, steps outward, and only then falls back to a compact chip (number and name, no count) and
-   * to a corner of the stretch's box. Phones keep their CSS-anchored plates — the stacked chain has
-   * room by construction.
-   */
-  useLayoutEffect(() => {
-    const host = worldRef.current;
-    if (!host) return;
-    const place = () => {
-      if (window.innerWidth < 768) return;
-      const boxes = (selector: string) =>
-        Array.from(document.querySelectorAll<HTMLElement>(selector))
-          .filter((element) => element.offsetParent !== null)
-          .map((element) => {
-            const rect = element.getBoundingClientRect();
-            return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
-          });
-      const taken = boxes('.lp-header, .lp-districts, .lp-legend, .lp-tagline');
-      // The planet itself, plus the orbit ring that sticks out past it — not the 44 px button box,
-      // which is mostly empty and would push every plate into the corners.
-      const planets = boxes('.lp-node .lp-marker').map((rect) => ({
-        left: rect.left - 5,
-        top: rect.top - 5,
-        right: rect.right + 5,
-        bottom: rect.bottom + 5,
-      }));
-      for (const island of Array.from(host.querySelectorAll<HTMLElement>('.lp-island'))) {
-        const label = island.querySelector<HTMLElement>('.lp-band-label');
-        if (!label) continue;
-        const base = island.getBoundingClientRect();
-        const [ax, ay] = (island.dataset.labelAt ?? '').split(',').map(Number);
-        const home = {
-          left: Number.isFinite(ax) ? base.left + ax : base.left + base.width / 2,
-          top: Number.isFinite(ay) ? base.top + ay : base.top + 30,
-        };
-        const offsets: [number, number][] = [
-          [0, 0],
-          [0, -86],
-          [0, 86],
-          [-116, 0],
-          [116, 0],
-          [-88, -74],
-          [88, -74],
-          [-88, 74],
-          [88, 74],
-          [0, -156],
-          [0, 156],
-          [-186, 0],
-          [186, 0],
-        ];
-        // The two gaps a spiral leaves beside its own curve. A plate dropped just outside its
-        // stretch reads as belonging to it and sits in the channel between two windings.
-        const own = Array.from(island.querySelectorAll<HTMLElement>('.lp-node')).map((el) => {
-          const rect = el.getBoundingClientRect();
-          return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-        });
-        const normal: [number, number] = (() => {
-          if (own.length < 3) return [0, -1];
-          const mid = Math.floor(own.length / 2);
-          const before = own[Math.max(0, mid - 1)];
-          const after = own[Math.min(own.length - 1, mid + 1)];
-          const dx = after.x - before.x;
-          const dy = after.y - before.y;
-          const length = Math.hypot(dx, dy) || 1;
-          return [-dy / length, dx / length];
-        })();
-        const beside = [46, 72, 100].flatMap((step) => [
-          [normal[0] * step, normal[1] * step] as [number, number],
-          [-normal[0] * step, -normal[1] * step] as [number, number],
-        ]);
-
-        // Outward from the frame centre is where a spiral leaves empty sky: the edges. These
-        // candidates matter at tablet width, where the arm fills the middle of the frame.
-        const away = Math.hypot(
-          home.left - window.innerWidth / 2,
-          home.top - window.innerHeight / 2
-        ) || 1;
-        const radial = [1.1, 1.4, 1.75].map((scale) => {
-          const step = 200 * scale;
-          return [
-            Math.round(((home.left - window.innerWidth / 2) / away) * step),
-            Math.round(((home.top - window.innerHeight / 2) / away) * step),
-          ] as [number, number];
-        });
-        const search = (compact: boolean) => {
-          if (compact) label.dataset.compact = 'true';
-          else delete label.dataset.compact;
-          const w = label.offsetWidth;
-          const h = label.offsetHeight;
-          const boxAt = (cx: number, cy: number) => {
-            const left = Math.round(cx - w / 2);
-            const top = Math.round(cy - h / 2);
-            if (
-              left < 4 ||
-              top < 4 ||
-              left + w > window.innerWidth - 4 ||
-              top + h > window.innerHeight - 4
-            ) {
-              return null;
-            }
-            const box = { left, top, right: left + w, bottom: top + h, w, h };
-            const hit = [...taken, ...planets].some(
-              (rect) =>
-                box.left < rect.right &&
-                rect.left < box.right &&
-                box.top < rect.bottom &&
-                rect.top < box.bottom
-            );
-            return hit ? null : box;
-          };
-          for (const [dx, dy] of [...beside, ...offsets, ...radial]) {
-            const box = boxAt(home.left + dx, home.top + dy);
-            if (box) return box;
-          }
-          for (const cx of [base.left + 13 + w / 2, base.right - 13 - w / 2]) {
-            for (const cy of [base.top + 9 + h / 2, base.bottom - 9 - h / 2]) {
-              const box = boxAt(cx, cy);
-              if (box) return box;
-            }
-          }
-          return null;
-        };
-        // Below desktop the arm is half the size, so the compact chip is the default there: it is
-        // the difference between fitting in a channel between windings and sitting on a planet.
-        const narrow = window.innerWidth < 1024;
-        let box = narrow ? search(true) ?? search(false) : search(false) ?? search(true);
-        if (!box) {
-          // Nothing is clear: take the spot that covers the least of a planet. A plate on the very
-          // edge of a marker beats one sitting across its middle, and the compact chip is smaller.
-          const w = label.offsetWidth;
-          const h = label.offsetHeight;
-          let best = null as null | {
-            left: number;
-            top: number;
-            right: number;
-            bottom: number;
-            w: number;
-            h: number;
-          };
-          let bestArea = Number.POSITIVE_INFINITY;
-          for (const [dx, dy] of [...beside, ...offsets, ...radial]) {
-            const left = Math.round(home.left + dx - w / 2);
-            const top = Math.round(home.top + dy - h / 2);
-            if (left < 4 || top < 4 || left + w > window.innerWidth - 4 || top + h > window.innerHeight - 4) {
-              continue;
-            }
-            const area = [...planets, ...taken].reduce(
-              (sum, rect) =>
-                sum +
-                Math.max(0, Math.min(left + w, rect.right) - Math.max(left, rect.left)) *
-                  Math.max(0, Math.min(top + h, rect.bottom) - Math.max(top, rect.top)),
-              0
-            );
-            if (area < bestArea) {
-              bestArea = area;
-              best = { left, top, right: left + w, bottom: top + h, w, h };
-            }
-          }
-          box = best;
-        }
-        if (!box) continue;
-        // Still grazing a planet by a few pixels? Step it aside: the plate keeps its place on the
-        // map but finds the narrow channel between two windings.
-        const grazes = (candidate: { left: number; top: number; right: number; bottom: number }) =>
-          planets.some(
-            (rect) =>
-              candidate.left < rect.right &&
-              rect.left < candidate.right &&
-              candidate.top < rect.bottom &&
-              rect.top < candidate.bottom
-          );
-        if (grazes(box)) {
-          let bestNudge = box;
-          let bestOverlap = Number.POSITIVE_INFINITY;
-          for (const dx of [0, -12, 12, -24, 24, -36, 36, -48, 48, -60, 60]) {
-            for (const dy of [0, -12, 12, -24, 24, -36, 36, -48, 48, -60, 60]) {
-              const left = box.left + dx;
-              const top = box.top + dy;
-              if (left < 4 || top < 4 || left + box.w > window.innerWidth - 4 || top + box.h > window.innerHeight - 4) {
-                continue;
-              }
-              const candidate = { left, top, right: left + box.w, bottom: top + box.h };
-              const overlap = planets.reduce(
-                (sum, rect) =>
-                  sum +
-                  Math.max(0, Math.min(candidate.right, rect.right) - Math.max(candidate.left, rect.left)) *
-                    Math.max(0, Math.min(candidate.bottom, rect.bottom) - Math.max(candidate.top, rect.top)),
-                0
-              );
-              if (overlap < bestOverlap) {
-                bestOverlap = overlap;
-                bestNudge = { ...candidate, w: box.w, h: box.h };
-              }
-            }
-          }
-          box = bestNudge;
-        }
-        island.dataset.anchor = 'at';
-        island.style.setProperty('--lp-label-x', `${Math.round(box.left + box.w / 2 - base.left)}px`);
-        island.style.setProperty('--lp-label-y', `${Math.round(box.top + box.h / 2 - base.top)}px`);
-        taken.push(box);
-      }
-    };
-    place();
-    const frame = requestAnimationFrame(place);
-    window.addEventListener('resize', place);
-    // A plate is sized from its own text, so it has to be placed again once the webfont swaps in.
-    void document.fonts?.ready.then(place);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', place);
-    };
-  }, [world, stage3d, selectedId]);
-
-  const selected = nodes.find((node) => node.lesson.id === selectedId) ?? null;
-  const nodeRefs = useRef(new Map<string, HTMLButtonElement>());
-  const bandRefs = useRef(new Map<string, HTMLDivElement>());
-  const chipRefs = useRef(new Map<number, HTMLButtonElement>());
-  const navRef = useRef<HTMLDivElement | null>(null);
-  const [activeDistrict, setActiveDistrict] = useState(0);
-  // The rail and the pager speak in the whole city's district numbers, not the image's.
-  const activeGlobal = districtOffset + activeDistrict;
-  const [allDistricts, setAllDistricts] = useState(false);
-  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
-  const active = pageDistricts[Math.min(activeDistrict, pageDistricts.length - 1)] ?? null;
-
-  // A lesson started from the path unmounts it. Put the learner back where they were when they
-  // come back: the offset is read once, after the world has been laid out.
-  const restored = useRef(false);
-  useEffect(() => {
-    if (restored.current) return;
-    restored.current = true;
-    const { y } = readPathMemory();
-    if (y <= 0) return;
+    if (typeof window === 'undefined') return;
+    const memory = readPathMemory();
+    if (!memory || memory.y <= 0) return;
     let inner = 0;
-    const outer = requestAnimationFrame(() => {
-      inner = requestAnimationFrame(() => {
-        if (landscape && mapRef.current) mapRef.current.scrollTop = y;
-        else window.scrollTo(0, y);
+    let outer = 0;
+    outer = window.requestAnimationFrame(() => {
+      inner = window.requestAnimationFrame(() => {
+        window.scrollTo(0, memory.y);
       });
     });
     return () => {
-      cancelAnimationFrame(outer);
-      if (inner) cancelAnimationFrame(inner);
+      window.cancelAnimationFrame(outer);
+      window.cancelAnimationFrame(inner);
     };
   }, []);
 
-  useEffect(() => {
-    if (!selected) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSelectedId(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selected]);
-
-  // The card sits beside its platform. It follows a scroll or a resize, and never leaves the
-  // viewport, so a platform near the right edge gets its card on the left.
-  useEffect(() => {
-    if (!selected || phone) {
-      setAnchor(null);
-      return;
-    }
-    let frame = 0;
-    const place = () => {
-      const element = nodeRefs.current.get(selected.lesson.id);
-      if (!element) return;
-      const rect = element.getBoundingClientRect();
-      const width = 336;
-      const height = 360;
-      const gap = 14;
-      const margin = 12;
-      const right = rect.right + gap;
-      const left = rect.left - gap - width;
-      const x = right + width <= window.innerWidth - margin ? right : Math.max(margin, left);
-      const y = Math.min(
-        window.innerHeight - height - margin,
-        Math.max(margin, rect.top - 24)
-      );
-      setAnchor({ x, y });
-    };
-    frame = requestAnimationFrame(place);
-    const onMove = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(place);
-    };
-    window.addEventListener('scroll', onMove, { passive: true });
-    window.addEventListener('resize', onMove);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', onMove);
-      window.removeEventListener('resize', onMove);
-    };
-  }, [selected, phone]);
-
-  // Which island is on screen: the last one whose top has passed under the sticky strip. This is
-  // the map's cursor, not a second progress store. The same frame also pins the painted backdrop to
-  // the viewport and reports progress through the world, straight onto the node — a scroll must not
-  // re-render ninety-seven platforms to move three background images.
-  useEffect(() => {
-    let frame = 0;
-    // Landscape gives the map its own scroller (`.lp-map-viewport`); portrait and desktop keep the
-    // document as the scroller. One set of numbers, whichever box is moving.
-    const host = landscape ? mapRef.current : null;
-    const measure = () => {
-      frame = 0;
-      const frameTop = host ? host.getBoundingClientRect().top : 0;
-      const frameHeight = host ? host.clientHeight : window.innerHeight;
-      const element = worldRef.current;
-      if (element) {
-        const box = element.getBoundingClientRect();
-        const travel = Math.max(1, box.height - frameHeight);
-        const pin = Math.min(Math.max(frameTop - box.top, 0), travel);
-        element.style.setProperty('--lp-pin', `${pin.toFixed(1)}px`);
-        // The artwork must cover exactly the band the measured crop sees: the world box clipped to
-        // the viewport. Sizing it to the full world height stretches it by (worldH / bandH) and the
-        // 48x27 cells stop lining up with the sample — 56.4 edge instead of 91.6.
-        const band = Math.max(1, Math.min(box.height, frameTop + frameHeight - box.top));
-        element.style.setProperty('--lp-band', `${band.toFixed(1)}px`);
-        element.style.setProperty('--lp-progress', (pin / travel).toFixed(4));
-        // The same number drives the camera and the canvas's pin, so the 3D ground and the DOM
-        // platforms can never slide apart: one scroll frame, one offset.
-        sceneRef.current?.setScroll(pin);
-        routeSceneRef.current?.setScroll(pin);
-      }
-      let next = 0;
-      world.islands.forEach((island, index) => {
-        const band = bandRefs.current.get(String(index));
-        if (band && band.getBoundingClientRect().top <= frameTop + 170) next = index;
+  const jumpToPart = (index: number) => {
+    setTocOpen(false);
+    // Wait one tick so the phone's collapsed map stops pushing the list down before measuring.
+    window.setTimeout(() => {
+      const target = document.getElementById(`lp-part-${index}`);
+      if (!target) return;
+      target.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'start',
       });
-      // The last island cannot reach the top of the frame: the map ends beneath it. At the bottom
-      // of the scroller the final district is the one on screen, by definition.
-      const scrolled = host ? host.scrollTop : window.scrollY;
-      const bottom = host ? host.scrollHeight : document.documentElement.scrollHeight;
-      if (scrolled + frameHeight >= bottom - 8) {
-        next = Math.max(0, pageDistricts.length - 1);
-      }
-      setActiveDistrict((prev) => (prev === next ? prev : next));
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(measure);
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    host?.addEventListener('scroll', onScroll, { passive: true });
-    measure();
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      host?.removeEventListener('scroll', onScroll);
-    };
-  }, [world, pageDistricts.length, phone, landscape]);
-
-  const select = (node: PathNode) => {
-    setSelectedId(node.lesson.id);
-    rememberPath({ selectedId: node.lesson.id });
+      // On a phone the clicked link is now hidden inside the folded map; move focus to the part.
+      target.querySelector<HTMLElement>('.lp-part-name')?.focus({ preventScroll: true });
+    }, 30);
   };
 
-  // Keep the phone's chapter strip centred on the district that is on screen. The desktop board
-  // is a wrapping grid with no overflow, so this is a no-op there.
-  useEffect(() => {
-    const nav = navRef.current;
-    const chip = chipRefs.current.get(activeGlobal);
-    if (!nav || !chip || nav.scrollWidth <= nav.clientWidth + 2) return;
-    const target = chip.offsetLeft - nav.clientWidth / 2 + chip.clientWidth / 2;
-    nav.scrollTo({
-      left: Math.max(0, target),
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-    });
-  }, [activeGlobal]);
-
-  const jumpTo = (district: PathDistrict) => {
-    const element = nodeRefs.current.get(district.firstLessonId);
-    if (!element) return;
-    element.scrollIntoView({
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      block: 'start',
-    });
-  };
-
-  /** Turn to the image a district lives on, then scroll to its first platform. */
-  const travelTo = (globalIndex: number) => {
-    const district = districts[globalIndex];
-    if (!district) return;
-    const part = districtPart[globalIndex] ?? 0;
-    if (part !== pageIndex) {
-      setPageIndex(part);
-      setActiveDistrict(Math.max(0, globalIndex - (pageFirst[part] ?? 0)));
-      setAllDistricts(false);
-      if (landscape && mapRef.current) mapRef.current.scrollTop = 0;
-      window.scrollTo({ top: 0, behavior: 'auto' });
-      // The platforms of the image being turned to do not exist yet, so the scroll waits for the
-      // first one to be placed rather than racing the render that is about to draw it.
-      const id = district.firstLessonId;
-      const scrollWhenPlaced = (attempt: number) => {
-        const element = nodeRefs.current.get(id);
-        if (element) {
-          element.scrollIntoView({
-            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-            block: 'start',
-          });
-          return;
-        }
-        if (attempt < 20) window.setTimeout(() => scrollWhenPlaced(attempt + 1), 50);
-      };
-      window.setTimeout(() => scrollWhenPlaced(0), 60);
-      return;
+  const handleOpen = (lessonId: string) => {
+    if (typeof window !== 'undefined') {
+      rememberPath({ y: window.scrollY, query });
     }
-    jumpTo(district);
+    onStartLesson(lessonId);
   };
 
-  const stepDistrict = (delta: number) => travelTo(activeGlobal + delta);
+  const clearSearch = () => {
+    setQuery('');
+    searchRef.current?.focus();
+  };
+
+  const percent = summary.total > 0 ? Math.round((summary.done / summary.total) * 100) : 0;
 
   return (
-    <main className="lp-root" data-testid="learning-path">
+    <div className="lp-root" data-testid="learning-path">
       <header className="lp-header">
-        <div className="lp-header-copy">
-          <p className="lp-kicker">
-            <Compass className="h-4 w-4" aria-hidden="true" /> MechaLab Learning Path
-          </p>
-          <h1 className="lp-title">Explore the engineering city</h1>
+        <div className="lp-intro">
+          <p className="lp-eyebrow">Lessons</p>
+          <h1 className="lp-title">The whole course, in order</h1>
           <p className="lp-sub">
-            One road through all {summary.total} lessons and {districts.length} islands, from Python
-            to the capstone. Preview a landmark; verified stops light their windows and the next
-            raises a flag.
+            All {summary.total} lessons in {parts.length} parts. Start at the top or jump to any
+            part. Every lesson is open, and each one keeps your verified progress.
           </p>
-          <p className="lp-facts" aria-label="The city at a glance">
+          <p className="lp-facts">
             <span>
-              <strong>{summary.total}</strong> stops
+              <strong>{summary.total}</strong> lessons
             </span>
             <span>
-              <strong>{districts.length}</strong> islands
+              <strong>{parts.length}</strong> parts
             </span>
             <span>
-              <strong>{quarters}</strong> quarters
+              <strong>{summary.done}</strong> verified
             </span>
-            <span>one continuous road</span>
           </p>
         </div>
-        <aside className="lp-aside" aria-label="Your progress through the city">
-          <div className="lp-aside-top">
-            <div>
-              <span className="lp-aside-label">Expedition progress</span>
-              <p className="lp-progress" data-testid="lp-progress">
-                {summary.done} of {summary.total} verified
-              </p>
-            </div>
-            <span className="lp-aside-percent">{percent}%</span>
+
+        <aside className="lp-next" aria-label="Your progress">
+          <div className="lp-next-top">
+            <span className="lp-next-label">Your progress</span>
+            <span className="lp-next-percent" aria-hidden="true">
+              {percent}%
+            </span>
           </div>
-          <div
-            className="lp-meter"
-            role="progressbar"
-            aria-label="Lessons verified"
-            aria-valuemin={0}
-            aria-valuemax={summary.total}
-            aria-valuenow={summary.done}
-          >
+          <p className="lp-progress" data-testid="lp-progress">
+            {summary.done} of {summary.total} verified
+          </p>
+          <span className="lp-meter" aria-hidden="true">
             <span className="lp-meter-fill" style={{ width: `${percent}%` }} />
-          </div>
-          <div className="lp-aside-foot">
-            <p className="lp-aside-note">
-              {districtsDone === 0
-                ? 'The first island is waiting.'
-                : `${districtsDone} of ${districts.length} islands fully lit.`}
+          </span>
+          {current ? (
+            <>
+              <p className="lp-upnext">
+                <span className="lp-upnext-label">Up next</span>
+                <span className="lp-upnext-title">
+                  <strong>{shortLessonId(current.lesson)}</strong> {current.lesson.title}
+                </span>
+              </p>
+              <button
+                type="button"
+                className="lp-primary"
+                data-testid="lp-continue"
+                onClick={() => handleOpen(current.lesson.id)}
+              >
+                {current.action.label}
+                <ArrowRight aria-hidden="true" />
+              </button>
+            </>
+          ) : (
+            <p className="lp-upnext" data-testid="lp-all-verified">
+              <span className="lp-upnext-label">Course complete</span>
+              <span className="lp-upnext-title">
+                All {summary.total} lessons verified. Pick any lesson below to review it.
+              </span>
             </p>
-            <button type="button" className="lp-runner-link" onClick={onOpenRunner}>
-              Open the runner
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
+          )}
+          <button type="button" className="lp-secondary" onClick={onOpenRunner}>
+            Open the workbench
+          </button>
         </aside>
       </header>
 
-      <ul className="lp-legend" aria-label="Platform states">
-        <li className="lp-legend-title" aria-hidden="true">
-          Reading the city
-        </li>
-        {/* Nothing is gated any more: every lesson opens from the map, so there is no lock to explain. */}
-        {STATES.filter((state) => state !== 'locked').map((state) => (
-          <li key={state} className="lp-legend-item" data-state={state}>
-            <span className="lp-legend-dot" aria-hidden="true" />
-            <span className="lp-legend-name">{stateLabel(state)}</span>
-            <span className="lp-legend-note">{STATE_NOTE[state]}</span>
-          </li>
-        ))}
-      </ul>
-
-      <nav
-        className="lp-districts"
-        aria-label="Learning Path districts"
-        data-testid="lp-districts"
-        data-expanded={allDistricts ? 'true' : 'false'}
-      >
-        <div className="lp-map-bar">
-          <div className="lp-map-heading">
-            <p className="lp-map-eyebrow">Course map</p>
-            <div className="lp-map-current" aria-live="polite">
-              <span className="lp-map-index">
-                {String(districtOffset + activeDistrict + 1).padStart(2, '0')}
-              </span>
-              <span className="lp-map-title">{active?.label ?? 'The city'}</span>
-              {active && (
-                <span className="lp-map-count">
-                  {active.done}/{active.count} verified
-                </span>
-              )}
-              <span className="lp-pager-count" aria-live="polite">
-                Part {pageIndex + 1}/{Math.max(1, pages.length)}
-              </span>
-            </div>
-          </div>
-          <div className="lp-map-actions">
-            <button
-              type="button"
-              className="lp-map-step"
-              onClick={() => stepDistrict(-1)}
-              disabled={activeGlobal <= 0}
-              aria-label="Previous district"
-            >
-              <ChevronLeft aria-hidden="true" />
-            </button>
-            <label className="lp-map-jump">
-              <span className="lp-map-jump-label">Travel to</span>
-              <select
-                aria-label="Jump to district"
-                value={activeGlobal}
-                onChange={(event) => travelTo(Number(event.target.value))}
-              >
-                {districts.map((district, globalIndex) => (
-                  <option key={`${district.key}-${globalIndex}`} value={globalIndex}>
-                    {String(globalIndex + 1).padStart(2, '0')} · {district.label} (
-                    {district.done}/{district.count})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="lp-map-step"
-              onClick={() => stepDistrict(1)}
-              disabled={activeGlobal >= districts.length - 1}
-              aria-label="Next district"
-            >
-              <ChevronRight aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="lp-map-toggle"
-              aria-expanded={allDistricts}
-              aria-controls="lp-districts-track"
-              onClick={() => setAllDistricts((open) => !open)}
-            >
-              {allDistricts ? 'Compact map' : `All ${districts.length} districts`}
-              {allDistricts ? (
-                <ChevronUp aria-hidden="true" />
-              ) : (
-                <ChevronDown aria-hidden="true" />
-              )}
-            </button>
-          </div>
-        </div>
-        <div className="lp-districts-track" id="lp-districts-track" ref={navRef}>
-          {districts.map((district, globalIndex) => (
-            <button
-              key={`${district.key}-${globalIndex}`}
-              type="button"
-              ref={(element) => {
-                if (element) chipRefs.current.set(globalIndex, element);
-                else chipRefs.current.delete(globalIndex);
-              }}
-              className="lp-district-chip"
-              data-active={activeGlobal === globalIndex ? 'true' : 'false'}
-              data-testid={`lp-district-${globalIndex}`}
-              data-part={districtPart[globalIndex] ?? 0}
-              aria-current={activeGlobal === globalIndex ? 'location' : undefined}
-              aria-label={`${district.label}: ${district.done} of ${district.count} verified. Jump to its first lesson.`}
-              onClick={() => travelTo(globalIndex)}
-            >
-              <span className="lp-district-name">{district.short}</span>
-              <span className="lp-district-full">{district.label}</span>
-              <span className="lp-district-count">
-                {district.done}/{district.count}
-              </span>
-              <span className="lp-district-meter" aria-hidden="true">
-                <span
-                  className="lp-district-meter-fill"
-                  style={{
-                    width: `${district.count === 0 ? 0 : (district.done / district.count) * 100}%`,
-                  }}
-                />
-              </span>
-            </button>
-          ))}
-        </div>
-      </nav>
-
-      <div ref={mapRef} className="lp-map-viewport" data-testid="lp-map-viewport">
-        <div
-          ref={worldRef}
-          className="lp-world"
-          data-testid="lp-world"
-          data-stage={stage3d ? '3d' : '2d'}
-          style={
-            phone
-              ? { width: `${world.width}px`, height: `${world.height}px`, zoom: camera }
-              : { height: `${world.height}px` }
-          }
-        >
-          <canvas ref={canvasRef} className="lp-stage3d" aria-hidden="true" />
-          <PathBackdrop />
-          <span className="lp-plate-base" aria-hidden="true" />
-          <canvas ref={plateRef} className="lp-plate-drawn" aria-hidden="true" />
-          {/* One painting per track, laid over the ground plate and under the road, so each stretch of
-              the map has its own ground and no single picture carries every stop. */}
-          <canvas ref={routeRef} className="lp-stage3d lp-stage-route" aria-hidden="true" />
-
-          <svg
-            className="lp-road"
-            viewBox={`0 0 ${world.width} ${world.height}`}
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path className="lp-road-glow" d={world.road} vectorEffect="non-scaling-stroke" />
-            <path className="lp-road-curb" d={world.road} vectorEffect="non-scaling-stroke" />
-            <path className="lp-road-bed" d={world.road} vectorEffect="non-scaling-stroke" />
-            <path className="lp-road-line" d={world.road} vectorEffect="non-scaling-stroke" />
-          </svg>
-
-          {world.islands.map((island) => (
-            <div
-              key={`${island.key}-${island.index}`}
-              ref={(element) => {
-                if (element) bandRefs.current.set(String(island.index), element);
-                else bandRefs.current.delete(String(island.index));
-              }}
-              className="lp-island"
-              data-region={island.region}
-              data-theme={districtTheme(island.key, island.region)}
-              data-active={activeDistrict === island.index ? 'true' : 'false'}
-              data-preferred={island.labelAnchor}
-              data-label-at={`${island.labelAt.x},${island.labelAt.y}`}
-              data-testid={`lp-band-${island.index}`}
-              style={
-                {
-                  left: `${island.left}px`,
-                  top: `${island.top}px`,
-                  width: `${island.w}px`,
-                  height: `${island.h}px`,
-                  '--lp-label-x': `${island.labelAt.x}px`,
-                  '--lp-label-y': `${island.labelAt.y}px`,
-                } as React.CSSProperties
+      <div className="lp-search" role="search" aria-label="Search lessons">
+        <label className="sr-only" htmlFor="lp-search-input">
+          Search lessons
+        </label>
+        <div className="lp-search-box">
+          <Search aria-hidden="true" />
+          <input
+            ref={searchRef}
+            id="lp-search-input"
+            data-testid="lp-search"
+            type="search"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Search by topic, code or part"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && query) {
+                event.preventDefault();
+                setQuery('');
               }
+            }}
+          />
+          {query.length > 0 && (
+            <button
+              type="button"
+              className="lp-search-clear"
+              data-testid="lp-search-clear"
+              aria-label="Clear the search field"
+              onClick={clearSearch}
             >
-              <span className="lp-island-slab" aria-hidden="true" />
-              <span className="lp-island-top" aria-hidden="true" />
-              <span className="lp-band-label" aria-hidden="true">
-                <span className="lp-band-number">
-                  {String(island.index + 1).padStart(2, '0')}
-                </span>
-                <span className="lp-band-name">{island.label}</span>
-                <span className="lp-band-count">
-                  {island.done}/{island.count}
-                </span>
-              </span>
-              {island.nodes.map((point) => {
-                // A plateau owns stops that are scattered through the curriculum, so the node carries
-                // its own index rather than the slab assuming a contiguous run.
-                const node = nodes[point.lesson];
-                if (!node) return null;
-                return (
-                  <LessonNode
-                    key={node.lesson.id}
-                    node={node}
-                    total={nodes.length}
-                    theme={districtTheme(node.district, node.region)}
-                    x={point.x}
-                    y={point.y}
-                    selected={selectedId === node.lesson.id}
-                    labelShift={clampLabelShift(island.left + point.x + 22, world.width)}
-                    labelSide={phone ? labelSides.get(point.lesson) : undefined}
-                    hideLabel={selectedId !== null && selectedId !== node.lesson.id}
-                    onSelect={select}
-                    registerButton={(lessonId, element) => {
-                      if (element) nodeRefs.current.set(lessonId, element);
-                      else nodeRefs.current.delete(lessonId);
-                    }}
-                  />
-                );
-              })}
-            </div>
-          ))}
+              <X aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 
-      <footer className="lp-foot">
-        <p>
-          A lock is this page&apos;s rule, not the runner&apos;s: every lesson in the registry still
-          opens from its own link or the lesson list.
-        </p>
-        <button type="button" className="lp-runner-link" onClick={onOpenRunner}>
-          Open the runner
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </footer>
+      <div className="lp-layout" data-searching={searching ? 'true' : 'false'}>
+        {!searching && (
+          <aside className="lp-toc" data-open={tocOpen ? 'true' : 'false'}>
+            <button
+              type="button"
+              className="lp-toc-toggle"
+              data-testid="lp-toc-toggle"
+              aria-expanded={tocOpen}
+              aria-controls="lp-course-map"
+              onClick={() => setTocOpen((open) => !open)}
+            >
+              <span>Course map</span>
+              <span className="lp-toc-toggle-note">{parts.length} parts</span>
+              <ChevronDown aria-hidden="true" />
+            </button>
+            <nav className="lp-toc-body" id="lp-course-map" aria-label="Course map">
+              {groups.map((section) => (
+                <div className="lp-toc-section" key={section.group.id}>
+                  <p className="lp-toc-group">{section.group.label}</p>
+                  <ol className="lp-toc-list">
+                    {section.parts.map(({ district, index }) => (
+                      <li key={district.key}>
+                        <button
+                          type="button"
+                          className="lp-toc-link"
+                          data-testid={`lp-district-${index}`}
+                          data-done={district.done === district.count ? 'true' : 'false'}
+                          onClick={() => jumpToPart(index)}
+                        >
+                          <span className="lp-toc-num">
+                            {pad2(index + 1)}
+                          </span>
+                          <span className="lp-toc-name">{district.label}</span>
+                          <span className="lp-toc-count">
+                            {district.done}/{district.count}
+                          </span>
+                          <span className="sr-only">
+                            {`. Jump to part ${index + 1}: ${district.label}, ${district.done} of ${district.count} verified.`}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ))}
+            </nav>
+          </aside>
+        )}
 
-      {selected && !phone && anchor && (
-        <LessonPreviewCard
-          node={selected}
-          total={nodes.length}
-          x={anchor.x}
-          y={anchor.y}
-          onStart={onStartLesson}
-          onClose={() => setSelectedId(null)}
-        />
-      )}
-
-      <p className="lp-tagline" aria-hidden="true">
-        <span className="lp-tagline-icon" />
-        Explore · Learn · Build a Better Tomorrow
-      </p>
-
-      {selected && phone && (
-        <Sheet
-          open
-          onClose={() => setSelectedId(null)}
-          title={selected.lesson.title}
-          testId="lp-preview-sheet"
-          size="md"
-          titleLines={2}
-        >
-          <LessonPreviewBody node={selected} total={nodes.length} onStart={onStartLesson} />
-        </Sheet>
-      )}
-    </main>
+        <div className="lp-content">
+          {searching ? (
+            <section className="lp-results" aria-labelledby="lp-results-title">
+              <div className="lp-results-head">
+                <h2 id="lp-results-title" data-testid="lp-results-count">
+                  {matches.length === 0
+                    ? `No lessons match “${trimmedQuery}”`
+                    : `${matches.length} ${matches.length === 1 ? 'lesson matches' : 'lessons match'} “${trimmedQuery}”`}
+                </h2>
+                <button
+                  type="button"
+                  className="lp-clear"
+                  data-testid="lp-clear-search"
+                  onClick={clearSearch}
+                >
+                  Clear search
+                </button>
+              </div>
+              {matches.length === 0 ? (
+                <p className="lp-empty" data-testid="lp-empty">
+                  Check the spelling, use fewer words, or search by lesson code. Examples: “damping”,
+                  “P.3”, “sensors”, “Python track”.
+                </p>
+              ) : (
+                <ol className="lp-rows" data-testid="lp-results">
+                  {matches.map((node) => (
+                    <LessonRow
+                      key={node.lesson.id}
+                      node={node}
+                      total={summary.total}
+                      showPart
+                      onOpen={handleOpen}
+                    />
+                  ))}
+                </ol>
+              )}
+            </section>
+          ) : (
+            <div data-testid="lp-list">
+              {groups.map((section) => (
+                <section
+                  className="lp-group"
+                  key={section.group.id}
+                  aria-labelledby={`lp-group-${section.group.id}`}
+                >
+                  <div className="lp-group-head">
+                    <h2 id={`lp-group-${section.group.id}`}>{section.group.label}</h2>
+                    <p>{section.group.note}</p>
+                  </div>
+                  {section.parts.map(({ district, index, lessons }) => {
+                    const pct =
+                      district.count > 0 ? Math.round((district.done / district.count) * 100) : 0;
+                    return (
+                      <section
+                        className="lp-part"
+                        key={district.key}
+                        id={`lp-part-${index}`}
+                        data-testid={`lp-part-${index}`}
+                        data-done={district.done === district.count ? 'true' : 'false'}
+                        aria-labelledby={`lp-part-title-${index}`}
+                      >
+                        <div className="lp-part-head">
+                          <span className="lp-part-num" aria-hidden="true">
+                            {pad2(index + 1)}
+                          </span>
+                          <h3
+                            className="lp-part-name"
+                            id={`lp-part-title-${index}`}
+                            tabIndex={-1}
+                          >
+                            {district.label}
+                          </h3>
+                          <span
+                            className="lp-part-count"
+                            data-testid={`lp-part-count-${index}`}
+                          >
+                            {district.done} of {district.count} verified
+                          </span>
+                          <span className="lp-part-meter" aria-hidden="true">
+                            <span style={{ width: `${pct}%` }} />
+                          </span>
+                        </div>
+                        <ol className="lp-rows">
+                          {lessons.map((node) => (
+                            <LessonRow
+                              key={node.lesson.id}
+                              node={node}
+                              total={summary.total}
+                              onOpen={handleOpen}
+                            />
+                          ))}
+                        </ol>
+                      </section>
+                    );
+                  })}
+                </section>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 };

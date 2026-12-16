@@ -1,10 +1,11 @@
 /**
- * Where the learner left the path (`app/src/learningPathScroll.ts`).
+ * Where the learner left the list (`app/src/learningPathScroll.ts`).
  *
  * Starting a lesson unmounts the page; Back mounts it again. Without a remembered position the
- * learner returns to the top of the city and has to find the platform they just left. One record —
- * the scroll offset and the selected lesson — is enough, and `sessionStorage` is the right span: a
- * new tab is a new visit and should open at the top, not inherit another tab's place.
+ * learner returns to the top of the list and has to find the row they just left — and, if they
+ * were searching, type the query again. One record — the scroll offset, the selected lesson and
+ * the search query — is enough, and `sessionStorage` is the right span: a new tab is a new visit
+ * and should open at the top, not inherit another tab's place.
  *
  * Every call is guarded. Private mode and a refused third-party store make storage throw, and a
  * remembered position is a convenience, never a reason the page fails.
@@ -15,6 +16,8 @@ export const STORAGE_KEY_PATH_MEMORY = 'mechalab_learning_path_memory_v1';
 export interface PathMemory {
   y: number;
   selectedId: string | null;
+  /** The search field's text, so Back returns to the filtered list. */
+  query: string;
 }
 
 function bucket(): Storage | null {
@@ -28,7 +31,7 @@ function bucket(): Storage | null {
 
 /** The remembered place, or the top with nothing selected. */
 export function readPathMemory(store: Storage | null = bucket()): PathMemory {
-  const empty: PathMemory = { y: 0, selectedId: null };
+  const empty: PathMemory = { y: 0, selectedId: null, query: '' };
   if (!store) return empty;
   try {
     const raw = store.getItem(STORAGE_KEY_PATH_MEMORY);
@@ -37,7 +40,8 @@ export function readPathMemory(store: Storage | null = bucket()): PathMemory {
     if (!parsed || typeof parsed !== 'object') return empty;
     const y = typeof parsed.y === 'number' && Number.isFinite(parsed.y) ? Math.max(0, parsed.y) : 0;
     const selectedId = typeof parsed.selectedId === 'string' ? parsed.selectedId : null;
-    return { y: Math.round(y), selectedId };
+    const query = typeof parsed.query === 'string' ? parsed.query : '';
+    return { y: Math.round(y), selectedId, query };
   } catch {
     return empty;
   }
@@ -56,6 +60,12 @@ export function rememberPath(
         : current.y,
     selectedId:
       update.selectedId === undefined ? current.selectedId : update.selectedId,
+    query:
+      update.query === undefined
+        ? current.query
+        : typeof update.query === 'string'
+          ? update.query
+          : '',
   };
   if (!store) return next;
   try {
